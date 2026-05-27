@@ -31,6 +31,13 @@ Netlify Function 移植（`netlify/functions/convert.mjs`）＋単体テスト�
   ⚠️ プリセット/例の一部に能力否定寄りの語があり「職場いじめツール」と見られる SNS リスク（devil [OBSERVATIONAL]）。トーン調整は要・事業判断。
 - ✅ `web/ogp.png`（1200×630）をヘッドレス Chrome で生成（元データ `web/ogp.svg`・`docs/ogp-template.html`）。
 - ✅ デプロイ手順書 `docs/deploy.md` を作成（Netlify サイト作成〜ドメイン〜環境変数〜AdSense〜公開前チェックリスト）。
+- ✅ **Google Analytics 4 を導入（2026-05-27・issue #2）**: 基本タグ＋**Consent Mode v2**（EEA/英国/スイスは
+  同意取得まで `denied`）を `web/ga.js` に集約し、各ページの `<head>` で `<script src="/ga.js">` 読み込み（2 巡目
+  レビューで inline 複製→外部 1 ファイルに切り出し＝二重管理回避）。イベント計測（変換/コピー/シェア）は
+  `web/app.js` の `trackEvent` に分離。本音テキストは送らない。測定ID は **ikezu 専用プロパティを新規作成**
+  （本家 `G-TSGH0R4JHR` とは別・指標を混ぜない・ユーザー決定）。`privacy.html` のアクセス解析開示と外部送信テーブルを
+  更新。残コンソール作業＝プロパティ作成・`GA_ID` 差し替え（`ga.js` 1 箇所）・参照元除外（`gatowostudio.com`）・
+  CMP の Consent Mode 連携確認。詳細 E-8。
 - 🔧 **公開前の値はダミーを投入済み**（2026-05-25 ユーザー指示）: `TURNSTILE_SITEKEY`=Cloudflare テスト用 sitekey、
   `ADSENSE_SLOT`=`0000000000`、`ADSENSE_ENABLED`=`false`。**本番公開前に実値へ差し替え＋ENABLED=true**。
   機密（`ANTHROPIC_API_KEY`・Turnstile secret）は Netlify env／`.env` 側。**現状はまだ公開可能な状態ではない**。
@@ -175,3 +182,23 @@ CLAUDE.md の方針に従い、以下は W が独断で方針変更せず、ユ�
      拒否導線も自動で付き、TC String を生成する。自作バナーは撤去または役割再定義。
    - (b) **日本向けのみと割り切り**、EEA では広告制限を許容する旨を明文化（外部送信規律の通知は (a)(b) いずれでも必要）。
    同一 pub ID のため**本家アカウントを巻き込む**論点（E-2）とも直結。公開ゲート 4。
+8. **[FUNDAMENTAL] GA の EEA 同意（参謀 devil・2026-05-27・issue #2）** → ✅ **解決: Consent Mode v2 を配線**。
+   devil 指摘: 「AdSense CMP に委譲」は GA には自動適用されない。CMP は `ad_storage` を管理するが GA の
+   `analytics_storage` は別シグナルで、ページ側に `gtag('consent','default', ...)` が無いと EEA で同意前に GA が
+   収集する（本家 `BaseLayout.astro` も同じ穴＝未配線だが「本家がやっているから」は理由にならない）。
+   選択肢 A（head 直貼り＋Consent Mode v2）/ B（app.js 維持＋同意配線）/ C（本家踏襲・リスク受容）を提示し、
+   **ユーザーは A を選択**。基本タグを `<head>`（実体は `web/ga.js`）へ移し、EEA/英国/スイスを `denied` 既定にして
+   CMP の `update` に連動させた。副次効果として `ad_storage` も EEA 既定 `denied` になり AdSense の EEA 配信も同意連動（推奨挙動）。
+   - **2 巡目 devil [FUNDAMENTAL]: 「CMP が consent を update する保証が無い」**。consent default を宣言しても、
+     EEA で同意後に計測されるには CMP が gtag に `consent update` を打つ連携が要る。連携が OFF だと「EEA で同意しても
+     GA 計測ゼロ」になり、前回の「過剰収集」リスクが逆向き（収集ゼロ）に振れる。→ コード方針は変えず、**公開前の実機
+     検証を必須ゲート化**（`docs/deploy.md` §5-4・§7）。「未同意=計測なし(正常)」と「同意後も計測なし(連携異常)」を文書で区別。
+   - **2 巡目 devil [STRUCTURAL]: inline 複製は二重管理**（CLAUDE.md が他所で徹底する原則に反する）→ `web/ga.js`
+     に切り出し、各ページは `<script src="/ga.js">` の 1 行・`GA_ID` も 1 箇所に。新規ページ追加時の同期漏れリスクを構造的に低減。
+   - **2 巡目 devil [STRUCTURAL]: region 列挙 vs 全世界 denied** → **列挙を維持**。全世界 denied だと主対象の日本が
+     同意フリクションなしでは計測できず導入目的に反するため。EEA(EU27+IS/LI/NO)+GB+CH の 32 コードは意図的選択として `ga.js` に明記。
+   - **2 巡目 devil [OBSERVATIONAL]: `wait_for_update:500`** → 値は標準で維持。待機超過時に初回 ping が `denied` で
+     飛び得る（EEA 初回計測がやや欠ける）既知の劣化として `ga.js` に明記・許容。
+   - 関連の積み残し（コンソール作業・忘れると無症状）: ① `GA_ID` を `ga.js` で差し替え、② 参照元除外に
+     `gatowostudio.com`、③ CMP の Consent Mode 連携確認。`docs/deploy.md` の公開ゲートに追記済み。
+   - 見送り（YAGNI・最終報告に明記）: イベントのパラメータ化（悪用検知用の回数分布）、イベント名の定数化（3 箇所）。

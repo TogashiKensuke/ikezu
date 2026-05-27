@@ -11,6 +11,8 @@ const TURNSTILE_SITEKEY = "0x4AAAAAADXBX8lG3dzLOLlg"; // 本番 sitekey（公開
 const ADSENSE_CLIENT = "ca-pub-3511287061760981";
 const ADSENSE_ENABLED = true;      // 本番公開（AdSense ローダー＋結果直下の手動ユニットを読み込む）
 const ADSENSE_SLOT = "2492157349"; // 結果直下の手動ディスプレイユニット（公開可）
+// ※ Google Analytics の基本タグ・測定ID（G-…）は web/ga.js（各ページの <head> で読み込む）にある。
+//    ここ app.js では下の trackEvent でイベントだけ送る。
 
 const $ = (id) => document.getElementById(id);
 
@@ -90,6 +92,7 @@ async function convert() {
     $("ikezu").textContent = data.ikezu;
     lastHonne = text; // この本音から生まれた結果、として記録
     $("result").classList.add("show");
+    trackEvent("convert"); // 変換成功（回数のみ・本音テキストは送らない）
   } catch (e) {
     $("err").textContent = (e && e.message) ? e.message : "変換に失敗しましたわ。もういっぺん試しておくれやす。";
   } finally {
@@ -102,7 +105,11 @@ $("btn").onclick = convert;
 
 // ── 結果のコピー / X シェア（バズ動線）──────────────────────────
 // コピーは結果のいけず発言だけ（パンチラインを手早く）。
-$("copy").onclick = () => navigator.clipboard?.writeText($("ikezu").textContent);
+$("copy").onclick = () => {
+  if (!$("ikezu").textContent) return;
+  navigator.clipboard?.writeText($("ikezu").textContent);
+  trackEvent("copy_ikezu");
+};
 // シェアは「本音→いけず」の対比＋サイト URL を載せる（対比が無いと意味が伝わらないため）。
 $("share").onclick = () => {
   const ikezu = $("ikezu").textContent;
@@ -114,7 +121,17 @@ $("share").onclick = () => {
     "_blank",
     "noopener",
   );
+  trackEvent("share");
 };
+
+// ── Google Analytics 4 — イベント計測 ───────────────────────────
+// 基本タグ（gtag.js）と Consent Mode v2 は web/ga.js（各ページの <head>）で読み込む。ここでは ikezu
+// 固有のイベント（変換/コピー/シェアの回数）だけを送る。測定ID 未設定時も gtag は定義済みで、イベントは
+// dataLayer に積まれるが送信側（gtag.js）が無いので破棄される（無害）。
+// ⚠️ 本音テキストは送らない（プライバシーポリシーの「保存しない・記録しない」と整合させる）。
+function trackEvent(name) {
+  window.gtag?.("event", name);
+}
 
 // ── AdSense（A+B 構成）──────────────────────────────────────────
 //   A: 自動広告 Vignette（全画面・ページ遷移時）＆ アンカー（画面下固定）… AdSense 管理画面で有効化

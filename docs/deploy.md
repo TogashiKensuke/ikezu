@@ -10,6 +10,9 @@
 - [ ] AdSense「プライバシーとメッセージ」で **CMP（GDPR メッセージ）有効化**
 - [ ] AdSense **自動広告で Vignette（全画面）とアンカーをオン**
 - [ ] 広告ユニット作成 → `web/index.html` の `ADSENSE_SLOT` に設定し `ADSENSE_ENABLED=true`
+- [ ] **GA4**: ikezu 専用プロパティ＋ウェブデータストリームを作成 → 測定ID(G-…)を `web/ga.js` の `GA_ID`（1 箇所）に差し替え（未差し替えだと GA は起動しない＝UI 上は無症状なので要確認）
+- [ ] GA4: 参照元除外リストに `gatowostudio.com` を追加（本家からの流入を自己参照にしない）
+- [ ] GA4: **CMP が gtag に consent を update する連携を確認**（EEA で同意後に計測されるかは CMP 側設定依存。Google 認定 CMP なら通常自動だが、§5-4・§7 で実機検証）
 - [ ] Cloudflare Turnstile 登録 → `TURNSTILE_SITEKEY`（フロント）＋ `TURNSTILE_SECRET`（Netlify env）
 - [ ] `web/ogp.png`（1200×630）を配置（`web/ogp.svg` / `docs/ogp-template.html` から生成）
 - [ ] Anthropic Console で月間 spend limit ＋ 80% アラート
@@ -50,19 +53,33 @@
    - `web/index.html` の `ADSENSE_SLOT` に貼り、`ADSENSE_ENABLED` を `true` に。
 4. ※ ads.txt は本家ルート `gatowostudio.com/ads.txt`（同一 pub ID）が継承するので追加不要。
 
-## 5. コスト・暴走対策
+## 5. Google Analytics（GA4）
+
+基本タグ＋Consent Mode v2 は `web/ga.js`（各ページの `<head>` で `<script src="/ga.js">` 読み込み）に実装済み。イベント計測（変換/コピー/シェア）は `web/app.js` の `trackEvent`。設定するのは測定IDとコンソール側のみ。
+
+1. **専用プロパティを作成**: GA 管理画面 → 管理 → プロパティを作成（ikezu 用）→ ウェブデータストリームを追加（URL=`https://ikezu.gatowostudio.com`）→ 測定ID `G-XXXXXXXXXX` を取得。
+   - 本家 gatowostudio.com（`G-TSGH0R4JHR`）とは**別プロパティ**にし、指標を混ぜない。
+2. **測定IDを差し替え**: `web/ga.js` の `var GA_ID = "G-XXXXXXXXXX"` を取得した実IDに（**1 箇所のみ**）。プレースホルダ（`G-XXXXXXXXXX`）のままなら GA は起動しない。
+3. **参照元除外**: GA4 管理 → データストリーム → タグ設定 → 「除外する参照のリスト」に `gatowostudio.com` を追加（同一ルートドメインの本家からの回遊が自己参照／別セッション扱いになるのを防ぐ）。
+4. **同意（Consent Mode v2）**: EEA/英国/スイスは `ga.js` の `gtag('consent','default',{... 'denied', region:[...] })` で同意取得まで抑制。それ以外（日本含む）は同意なしで計測。
+   - ⚠️ **EEA で「同意後」に計測されるには、CMP が gtag に対し `consent update` を打つ必要がある**。これは AdSense「プライバシーとメッセージ」の Google 認定 CMP が gtag 連携（Consent Mode）に対応・有効化されている場合に自動で行われる。**連携が無い／OFF だと、EEA は同意してもGA計測がゼロになる**（区別: 「EEA で未同意なら計測されない」は正常／「EEA で同意しても計測されない」は連携未設定の異常）。公開前に §7 で実機検証する。
+   - ⚠️ この consent default は `ad_storage` も `denied`（EEA）にするため、**AdSense の EEA 配信も CMP 同意に連動**する（Consent Mode v2 として整合・推奨挙動。同意前/拒否時も非パーソナライズ広告は配信され得る）。
+
+## 6. コスト・暴走対策
 
 - **レート制限／日次キャップは実装済み**（Netlify Blobs）。IPごと 10分/10回 ＋ 全体日次 `IKEZU_DAILY_CAP`（既定 250/日）。
   超過時はそれぞれ 429／503 を返し Anthropic を呼ばない（＝課金ゼロ）。`IKEZU_DAILY_CAP` は spend limit と整合させる。
 - Anthropic Console → 月間 spend limit を設定（初期 1,000〜2,000 円）＋ 80% 到達アラート（**最後の堤防**）。
 - 公開直後はトラフィックと使用量を観察。異常があれば `IKEZU_DAILY_CAP` を絞る／`ADSENSE_ENABLED=false`／サイト一時停止。
 
-## 6. 公開後の動作確認
+## 7. 公開後の動作確認
 
 - `https://ikezu.gatowostudio.com/` 表示、変換が動く（`/api/convert` が 200）。
 - 広告: Vignette（ページ遷移時）・アンカー・結果直下ユニットの表示。
 - OGP: X / Facebook のカードバリデータで `ogp.png` が出るか。
 - Turnstile: secret 設定時、変換にトークン検証がかかるか。
+- GA4: リアルタイムレポートに自分のアクセスが出るか。変換すると `convert` イベント、コピー/シェアで `copy_ikezu`/`share` イベントが記録されるか（EEA 以外なら同意なしで即計測）。
+- GA4（EEA）: VPN 等で EEA から接続し、**CMP の同意を「許可」した後**にリアルタイムへ出るか確認（出なければ CMP の Consent Mode 連携が未設定＝§5-4 の異常ケース）。
 
 ## ロールバック
 
