@@ -13,3 +13,23 @@
 
 # ルーティングは関数側の `export const config = { path: "/api/convert" }` で定義しているため
 # ここでの redirects は不要。ローカルは `npx netlify dev` で web/ と関数が一体起動する。
+
+# ── セキュリティヘッダ（issue #6）──────────────────────────────
+# 副作用が無く効果の明確なヘッダのみ適用する。
+#
+# CSP は今回「見送り」。理由（参謀レビュー判断）:
+#  - AdSense は 'unsafe-inline'/'unsafe-eval' を要求するため、CSP の XSS 防御価値がほぼ無くなる（リソース制限止まり）。
+#  - Google は AdSense の配信ドメインを随時変更し完全な allowlist を公表しないため、enforce すると将来広告が無言で停止する。
+#  - report-to 無しの Report-Only は実トラフィックの違反を観測できず「入れた感」だけのメンテ負債になる。
+#  → 必要になったら report-to で実違反を収集する専用タスクとして別途検討（issue #6）。
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"                         # クリックジャッキング対策（自ページの被フレーム禁止。広告/Turnstile は子フレームなので無影響）
+    X-Content-Type-Options = "nosniff"               # MIME スニッフィング無効化
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"  # 未使用の強力 API を無効化（広告の topics/attribution には不干渉）
+    # HSTS は段階導入。まず 1 日で様子見し、安定を確認したら 31536000（1年）へ引き上げる。
+    # 注意: 一度配信するとブラウザは max-age 期間 HTTP 接続を拒否する（サーバ側で撤回しても即時には戻らない）。
+    #       includeSubDomains/preload は付けない（本家ルートや他サブドメインを巻き込まないため）。
+    Strict-Transport-Security = "max-age=86400"
