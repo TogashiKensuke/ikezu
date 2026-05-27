@@ -30,7 +30,11 @@ updateCount();
 let cfWidgetId = null;
 if (TURNSTILE_SITEKEY) {
   window.onTurnstileLoad = () => {
-    cfWidgetId = window.turnstile.render("#cf", { sitekey: TURNSTILE_SITEKEY });
+    cfWidgetId = window.turnstile.render("#cf", {
+      sitekey: TURNSTILE_SITEKEY,
+      // 通常は非表示・裏で検証。チャレンジに操作が要る時だけウィジェット表示（毎回の「くるくる」を抑える）
+      appearance: "interaction-only",
+    });
   };
   const s = document.createElement("script");
   s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad";
@@ -60,12 +64,14 @@ async function convert() {
   const text = $("input").value.trim();
   if (!text || busy) return;
 
-  // Turnstile 有効時はトークンを取得（未完了なら促して中断）
+  // Turnstile 有効時はトークンを取得。interaction-only では可視チェックが無いので、
+  // 未取得/期限切れ時は裏で再チャレンジを仕込み「もう一度」を促す。
   let turnstileToken;
   if (TURNSTILE_SITEKEY) {
     turnstileToken = window.turnstile?.getResponse(cfWidgetId);
     if (!turnstileToken) {
-      $("err").textContent = "確認(チェック)を済ませておくれやす。";
+      window.turnstile?.reset(cfWidgetId);
+      $("err").textContent = "確認中どす。もういっぺん押しておくれやす。";
       return;
     }
   }
