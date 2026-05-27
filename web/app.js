@@ -6,11 +6,11 @@
 // ╚══════════════════════════════════════════════════════════════╝
 // Cloudflare Turnstile（bot 対策）。本番 sitekey に差し替え＋関数側に TURNSTILE_SECRET を設定。
 // ※ 両方そろって初めて有効。片方だけだと正規ユーザーが弾かれる。空なら Turnstile 無効（開発状態）。
-const TURNSTILE_SITEKEY = "1x00000000000000000000AA"; // ダミー（Cloudflare テスト用・常に成功）
+const TURNSTILE_SITEKEY = "0x4AAAAAADXBX8lG3dzLOLlg"; // 本番 sitekey（公開可・ikezu.gatowostudio.com）
 // AdSense（A+B 構成）。同意管理は Google 認定 CMP（AdSense「プライバシーとメッセージ」）に委譲。
 const ADSENSE_CLIENT = "ca-pub-3511287061760981";
-const ADSENSE_ENABLED = false;     // 公開時に true（自動広告ローダーを読み込む）
-const ADSENSE_SLOT = "0000000000"; // ダミー。AdSense の実スロットID（10桁）に差し替える
+const ADSENSE_ENABLED = true;      // 本番公開（AdSense ローダー＋結果直下の手動ユニットを読み込む）
+const ADSENSE_SLOT = "2492157349"; // 結果直下の手動ディスプレイユニット（公開可）
 
 const $ = (id) => document.getElementById(id);
 
