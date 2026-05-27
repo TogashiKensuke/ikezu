@@ -1,0 +1,59 @@
+# --- Node.js ---
+node_modules/
+.pnp
+.pnp.js
+.yarn/install-state.gz
+
+# Build outputs
+dist/
+build/
+out/
+.next/
+.nuxt/
+.svelte-kit/
+.astro/
+.cache/
+.parcel-cache/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+*.log
+
+# Testing & coverage
+coverage/
+.nyc_output/
+
+# Env / secrets (NEVER commit — these hold the API key)
+.env
+.env.local
+.env.*.local
+.dev.vars
+.dev.vars.*
+secrets/
+
+# Netlify
+.netlify/
+
+# Cloudflare Wrangler / Pages (草案の名残。移植後は不要)
+.wrangler/
+.mf/
+wrangler.toml.bak
+
+# Claude Code（ローカル設定・マシン固有。共有しない）
+.claude/settings.local.json
+
+# Deno の自動生成ロック（本プロジェクトは Node。netlify dev が残す stray）
+deno.lock
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# TypeScript
+*.tsbuildinfo

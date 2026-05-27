@@ -1,0 +1,15 @@
+# Netlify 設定 — いけず変換所（静的フロント＋Functions、ビルド不要）
+# 公開先: ikezu.gatowostudio.com（本家とは別サイト）
+
+[build]
+  publish = "web"          # 静的フロントの公開ディレクトリ
+  # ビルド不要のため command は無し
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  # テストは netlify/functions/lib/ 配下に置く（top-level でないため関数として検出されず、
+  # convert.mjs の import グラフにも入らないのでバンドルにも含まれない）。
+
+# ルーティングは関数側の `export const config = { path: "/api/convert" }` で定義しているため
+# ここでの redirects は不要。ローカルは `npx netlify dev` で web/ と関数が一体起動する。

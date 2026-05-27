@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>OGP 画像テンプレート（1200×630）</title>
+<!--
+  使い方: このファイルをブラウザで開き、#ogp の 1200×630 要素を画像化して web/ogp.png として保存する。
+  方法のいずれか:
+   (a) Chrome DevTools → デバイスツールバーで 1200×630 → スクリーンショット
+   (b) #ogp 要素を要素キャプチャできる拡張機能で保存
+   (c) 任意のスクショ後、1200×630 にトリミング
+  ブランドフォント（Shippori Mincho B1）を反映するにはこのHTML経由が確実（web/ogp.svg はフォント環境依存）。
+-->
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;700&family=Zen+Kaku+Gothic+New:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  body{ margin:0; background:#555; display:flex; align-items:center; justify-content:center; min-height:100vh; }
+  #ogp{ width:1200px; height:630px; position:relative; overflow:hidden;
+        background:radial-gradient(circle at 20% 0%,#faf5ec 0%,#f3ece0 45%,#e9e0d0 100%);
+        font-family:'Shippori Mincho B1','Yu Mincho',serif; color:#16324f; }
+  #ogp .frame{ position:absolute; inset:40px; border:2px solid rgba(22,50,79,.18); border-radius:8px; }
+  #ogp .inner{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; }
+  #ogp .seal{ width:88px; height:88px; border-radius:6px; background:#b7410e; color:#f3ece0;
+              font-size:56px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+  #ogp h1{ margin:0; font-size:100px; font-weight:700; letter-spacing:8px; }
+  #ogp .sub{ font-size:40px; color:#5b5345; }
+  #ogp .ex{ font-size:30px; color:#b7410e; }
+  #ogp .dom{ font-family:'Zen Kaku Gothic New',sans-serif; font-size:24px; letter-spacing:2px; color:#8a8170; margin-top:6px; }
+</style>
+</head>
+<body>
+  <div id="ogp">
+    <div class="frame"></div>
+    <div class="inner">
+      <div class="seal">京</div>
+      <h1>いけず変換所</h1>
+      <div class="sub">本音を、上品な棘に。</div>
+      <div class="ex">「長居しすぎ」→「ええご身分で、うらやましおすこと」</div>
+      <div class="dom">ikezu.gatowostudio.com</div>
+    </div>
+  </div>
+</body>
+</html>

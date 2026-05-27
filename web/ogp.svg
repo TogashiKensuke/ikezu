@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="washi" cx="20%" cy="0%" r="120%">
+      <stop offset="0%" stop-color="#faf5ec"/>
+      <stop offset="45%" stop-color="#f3ece0"/>
+      <stop offset="100%" stop-color="#e9e0d0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#washi)"/>
+  <rect x="40" y="40" width="1120" height="550" fill="none" stroke="rgba(22,50,79,0.18)" stroke-width="2" rx="8"/>
+
+  <!-- 朱印 -->
+  <rect x="556" y="96" width="88" height="88" rx="6" fill="#b7410e"/>
+  <text x="600" y="158" text-anchor="middle" font-family="'Shippori Mincho B1','Yu Mincho','Hiragino Mincho ProN',serif" font-size="56" font-weight="700" fill="#f3ece0">京</text>
+
+  <!-- タイトル -->
+  <text x="600" y="320" text-anchor="middle" font-family="'Shippori Mincho B1','Yu Mincho','Hiragino Mincho ProN',serif" font-size="100" font-weight="700" letter-spacing="8" fill="#16324f">いけず変換所</text>
+
+  <!-- サブコピー -->
+  <text x="600" y="400" text-anchor="middle" font-family="'Shippori Mincho B1','Yu Mincho','Hiragino Mincho ProN',serif" font-size="40" fill="#5b5345">本音を、上品な棘に。</text>
+
+  <!-- 例 -->
+  <text x="600" y="492" text-anchor="middle" font-family="'Shippori Mincho B1','Yu Mincho','Hiragino Mincho ProN',serif" font-size="30" fill="#b7410e">「長居しすぎ」→「ええご身分で、うらやましおすこと」</text>
+
+  <!-- ドメイン -->
+  <text x="600" y="556" text-anchor="middle" font-family="'Zen Kaku Gothic New',sans-serif" font-size="24" letter-spacing="2" fill="#8a8170">ikezu.gatowostudio.com</text>
+</svg>

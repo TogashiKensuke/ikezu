@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>いけず変換所｜本音を上品な嫌味に</title>
+<meta name="description" content="言いたいけど言えない本音を、京都人の“いけず”(嫌味な京都弁)に変換します。" />
+<link rel="canonical" href="https://ikezu.gatowostudio.com/" />
+<!-- OGP / Twitter Card -->
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://ikezu.gatowostudio.com/" />
+<meta property="og:title" content="いけず変換所｜本音を上品な嫌味に" />
+<meta property="og:description" content="言いたいけど言えない本音を、京都人の“いけず”に変換します。" />
+<!-- OGP 画像（1200x630・web/ogp.png に配置済み）。差し替えは web/ogp.svg / docs/ogp-template.html から再生成。 -->
+<meta property="og:image" content="https://ikezu.gatowostudio.com/ogp.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="いけず変換所" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="いけず変換所｜本音を上品な嫌味に" />
+<meta name="twitter:description" content="言いたいけど言えない本音を、京都人の“いけず”に変換します。" />
+<!-- AdSense はユーザー同意後に app.js から読み込む（手動ユニットを結果カードから離して配置）。 -->
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;700&family=Zen+Kaku+Gothic+New:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="frame">
+    <div class="seal-row"><span class="seal">京</span><span class="kicker">本音と建前、変換いたします</span></div>
+    <h1>いけず変換所</h1>
+    <p class="subtitle">言えなんだ本音、上品な棘に仕立て直しまひょ。</p>
+
+    <div class="presets" id="presets"></div>
+
+    <div class="card">
+      <label>本音（言いたいけど言えへん不満）</label>
+      <textarea id="input" rows="3" maxlength="50" placeholder="例：その手土産、正直ありがた迷惑なんだけど"></textarea>
+      <div class="counter" id="counter" aria-hidden="true"><span id="count">0</span>／<span id="max">50</span>字</div>
+      <button class="convert" id="btn">いけずに変換する</button>
+      <div id="cf" style="margin-top:12px; display:flex; justify-content:center;"></div>
+    </div>
+
+    <div class="err" id="err" role="alert" aria-live="assertive"></div>
+
+    <div class="result" id="result" aria-live="polite">
+      <div class="result-label">― お返事 ―</div>
+      <p class="ikezu" id="ikezu"></p>
+      <div class="actions">
+        <button class="action" id="copy">コピー</button>
+        <button class="action" id="share">Xでシェア</button>
+      </div>
+    </div>
+
+    <!-- 結果直下の広告枠（結果カードのボタンから余白＋ラベル＋区切り線で分離） -->
+    <div id="ad-zone" style="margin-top:30px;"></div>
+
+    <section class="lead">
+      <h2>京都の「いけず」って？</h2>
+      <p>「いけず」は、表向きは丁寧で好意的やのに、裏にチクリと棘を忍ばせる遠回しな物言い。落語などで知られる「ぶぶ漬けでもどうどす？」（＝そろそろお帰りを、の意とされる逸話）が代表例どすな。こうした婉曲な物言いは日本語に広うありますが、とりわけ京都の言い回しとして語られてきました。面と向かって責めず、相手にあとからジワッと気づかせる──そんな話法です。</p>
+      <p>このいけず変換所は、あなたの言えへん本音を、角の立たへん上品な一言に翻訳します。直接ぶつけたら角が立つ気持ちを、やわらかく伝える処世術として、ほどほどにお使いやす。</p>
+
+      <h2>なぜ AI で変換するの？</h2>
+      <p>ふつうの京都弁変換は「〜です→〜どす」と<strong>語尾を置き換える</strong>だけ。でも「いけず」は語尾やのうて<strong>意味の言い換え</strong>どす。たとえば「長居しすぎ」を、いったん「居心地よう思てくれてはる」と無理やり好意的に解釈し直し、その上で棘のある一言に仕立てる。この“裏返し”は辞書や単純な置換ルールでは作れまへん。だからこのサイトは、文意を読んで組み立て直せる AI（大規模言語モデル）に変換させています。</p>
+
+      <h2>使い方</h2>
+      <ol class="steps">
+        <li>言いたいけど言えへん本音を、ふつうの言葉で入力します。</li>
+        <li>「いけずに変換する」を押します。</li>
+        <li>上品な棘に仕立て直された一言が出ます。コピーや X でシェアもどうぞ。</li>
+      </ol>
+
+      <h2>変換の例</h2>
+      <div class="ex"><div class="honne">本音：長居しすぎ、そろそろ帰ってほしい</div>
+        <div class="ikz">「ほんま居心地よさそうにしてはるなぁ。ええご身分で、うらやましおすこと。」</div></div>
+      <div class="ex"><div class="honne">本音：いただいた手土産が、正直ありがた迷惑</div>
+        <div class="ikz">「まあまあ、気ぃ遣わせてしもて。お気持ちだけで十分どしたのに、ねぇ。」</div></div>
+      <div class="ex"><div class="honne">本音：話が長くて飽きてきた</div>
+        <div class="ikz">「ほんに話題が尽きひんお方やこと。聞いてると時間を忘れてしまいますなぁ。」</div></div>
+      <div class="ex"><div class="honne">本音：声が大きい</div>
+        <div class="ikz">「お元気でよろしおすなぁ。お隣の部屋まで活気が届いてますえ。」</div></div>
+      <div class="ex"><div class="honne">本音：自慢話ばかりで疲れる</div>
+        <div class="ikz">「よう知ってはるねぇ。お話の引き出しが多うて、感心しますわ。」</div></div>
+      <div class="ex"><div class="honne">本音：仕事がいつも遅い</div>
+        <div class="ikz">「ていねいにやってくれてはるのねぇ。お時間に余裕があって、けっこうなことで。」</div></div>
+      <p class="honne" style="font-size:12px; color:#8a8170; text-align:center; margin-top:8px;">※ 例はイメージどす。実際の変換結果は入力ごとに変わります。</p>
+
+      <h2>よくある質問</h2>
+      <dl class="faq">
+        <dt>入力した本音は保存されますか？</dt>
+        <dd>いいえ。変換のために送信するだけで、当サイトのサーバーには保存しません。詳しくは<a href="/privacy.html">プライバシーポリシー</a>をご覧くださいえ。</dd>
+        <dt>無料ですか？</dt>
+        <dd>無料どす。広告によって運営しています。</dd>
+        <dt>京都の人は本当にこんな風に言うの？</dt>
+        <dd>誇張も込めた娯楽コンテンツどす。実際のご使用は、用法・用量を守っておくれやす。</dd>
+      </dl>
+    </section>
+
+    <footer>
+      ※ 用法・用量を守って。使いすぎると全部嫌味に聞こえてしまいますえ。<br />
+      ※ シェアは投稿前に内容をご確認を。実在の方が特定できる本音は、お控えやす。<br />
+      <a href="/privacy.html" style="color:#8a8170; text-decoration:underline;">プライバシーポリシー</a>
+    </footer>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

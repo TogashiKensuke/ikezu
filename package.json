@@ -1,0 +1,13 @@
+{
+  "name": "ikezu",
+  "version": "1.0.0",
+  "private": true,
+  "description": "いけず変換所 — Netlify Functions の依存定義（フロントは素の HTML/JS でビルド不要）",
+  "scripts": {
+    "test": "node --test \"netlify/functions/**/*.test.mjs\"",
+    "dev": "npx netlify dev"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^10.7.0"
+  }
+}

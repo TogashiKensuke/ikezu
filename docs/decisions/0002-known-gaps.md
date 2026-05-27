@@ -1,0 +1,177 @@
+# ADR-0002: 既知の未解決事項（参謀レビューの積み残し）
+
+- ステータス: 採用（TODO 台帳として運用）
+- 日付: 2026-05-25
+- 決定者: gatowo（ユーザー）
+
+## コンテキスト
+
+project-init の土台整備後、設計マイルストーンとして reviewer (R) と devil (D) の並列レビューを実施した。
+その指摘のうち「実装着手時に必ず潰すべきもの」と「ユーザー判断待ちのもの」をここに台帳化する。
+コード（`functions/api/convert.js`）のバグは、どのみち Netlify Functions へ移植する際に書き換えるため、
+草案ファイルを今パッチせず、移植時の必須要件として本ファイルに記録する方針とした。
+
+## 対応状況（2026-05-25 イテレーション1-2 で実装）
+
+Netlify Function 移植（`netlify/functions/convert.mjs`）＋単体テスト（`convert.test.mjs`・17 件 pass）で実装済み:
+- ✅ **A**: 空応答/`max_tokens` 途中切れ→502、`ikezu` 型検証、前置き文＋JSON の抽出、`console.error` ログ、純粋関数分割
+- ✅ **D**: `netlify.toml`（publish=web / functions ディレクトリ）。ルートは関数の `config.path` で `/api/convert`
+- ✅ レート制限の詐称ベクタ除去（`x-forwarded-for` をキーから排除）・メモリ上限・正直なコメントへ修正
+- ✅ **B（配線）**: Turnstile をフロント（`web/index.html`）＋バック（`verifyTurnstile`）で E2E 配線。
+  **sitekey ＋ secret の両設定で有効化**（片方だけだと正規ユーザーが弾かれるので注意）
+- ✅ **C**: AdSense 手動ユニット（同意後に `#ad-zone` へロード）・`web/privacy.html`・Cookie 同意バナー・
+  OGP 差し替えを実装（`ADSENSE_SLOT` / `web/ogp.png` / Turnstile キーは公開前の手動投入が必要）
+- ✅ ミルストーン2レビュー反映: プライバシーポリシーに外部送信（Google Fonts/Cloudflare/Anthropic）・越境移転・
+  運営者を追記、`window.open` の noopener、広告ロード失敗時の枠畳み＋「広告」ラベル区切り、OGP 寸法/alt、aria 属性を修正
+- 🔶 **コンテンツ拡充（TODO6）に着手**: いけず解説・「なぜ AI で変換するか」（独自価値）・変換例6件・FAQ・
+  処世術としての位置づけを追加。「ぶぶ漬け」は逸話/落語由来と明示し事実性を修正。
+  ※2026-05-27 に一旦「なぜ AI で〜」を削除する案を検討したが、差別化（語尾でなく意味の言い換え＝LLM必須）の言語化を残す判断で復元（ユーザー指示）。
+  ⚠️ **ただし総量はまだ AdSense 実質性の合格ラインに未達**（devil [FUNDAMENTAL]）。
+  継続: 例文ギャラリー 15〜20 件・コラム 800〜1200 字・別ページ化（`/examples.html`, `/about-ikezu.html`）を要検討。
+  ⚠️ プリセット/例の一部に能力否定寄りの語があり「職場いじめツール」と見られる SNS リスク（devil [OBSERVATIONAL]）。トーン調整は要・事業判断。
+- ✅ `web/ogp.png`（1200×630）をヘッドレス Chrome で生成（元データ `web/ogp.svg`・`docs/ogp-template.html`）。
+- ✅ デプロイ手順書 `docs/deploy.md` を作成（Netlify サイト作成〜ドメイン〜環境変数〜AdSense〜公開前チェックリスト）。
+- 🔧 **公開前の値はダミーを投入済み**（2026-05-25 ユーザー指示）: `TURNSTILE_SITEKEY`=Cloudflare テスト用 sitekey、
+  `ADSENSE_SLOT`=`0000000000`、`ADSENSE_ENABLED`=`false`。**本番公開前に実値へ差し替え＋ENABLED=true**。
+  機密（`ANTHROPIC_API_KEY`・Turnstile secret）は Netlify env／`.env` 側。**現状はまだ公開可能な状態ではない**。
+- ✅ 旧草案 `functions/api/convert.js` は削除済み（2026-05-26 ユーザー承認）。SYSTEM_PROMPT は `lib/anthropic.mjs` を唯一の正とし、CLAUDE.md は参照に切替。
+
+### 公開ゲート（厳守）
+1. **Turnstile を本番で有効化**（フロント sitekey ＋ 関数 `TURNSTILE_SECRET`）= 本命の bot 防御。
+2. **Anthropic spend limit ＋ 80% アラート**（コンソール・人手）。
+3. ✅ レート制限／コスト天井を **Netlify Blobs ベースの IPごと＋全体日次キャップに置換済み**（下記「コストドレイン対策」参照）。`IKEZU_DAILY_CAP` は spend limit と整合する値（既定 250/日）にする。
+4. **AdSense「プライバシーとメッセージ」で Google 認定 CMP を有効化**（コンソール操作）。自作バナーは撤去済み。
+   EEA/英国/スイスの同意取得を Google に委譲する（E-7 で採用決定）。
+5. ~~`ogp.png` の配置~~ ✅ 生成済み（`web/ogp.png`）。残: **`ADSENSE_ENABLED=true` ＋ `ADSENSE_SLOT` の設定**（未設定だと広告非表示）。
+
+### コストドレイン対策（参謀2 セキュリティレビュー 2026-05-25 の結論）
+
+reviewer + devil 一致の結論: **現状はコストドレインをほぼ防げず公開不可**（単一IP連打でも 20〜30 分で月 spend limit を焼き切る試算）。必須策は2つ。
+
+- ✅ **(A) Turnstile を本番 fail-closed 化**（実装済み）: `CONTEXT==="production"` で `TURNSTILE_SECRET` 未設定なら 503。
+  fail-open だった穴を塞いだ。**本番 sitekey/secret の実投入も必須**。
+- ✅ **(B) グローバル・サーキットブレーカー（実装済み・2026-05-26／Netlify Blobs 採用）**: 状態を
+  全インスタンス共有の Netlify Blobs に置く2層構成（`convert.mjs` の `evaluateIpWindow`／`evaluateDailyCap` ＋
+  I/O ラッパ `ipRateLimited`／`dailyCapReached`）。
+  - **IPごと**（`ip:<IP>`・既定 10分/10回・env `IKEZU_IP_MAX`・`IKEZU_IP_WINDOW_MIN`）＝公平性・素人連打よけ。429。
+  - **全体日次キャップ**（`day:<UTC日付>`・既定 250回/日・env `IKEZU_DAILY_CAP`）＝**お金の天井**。
+    Anthropic を呼ぶ直前に加算・判定し、超過で 503。IP ローテ・分散・バズでも必ず止まる。
+  - 上限値の根拠: **spend limit ¥2,000/月 ≒ 6,600〜13,000 変換/月 ≒ 220〜440 変換/日**（1変換 ¥0.15〜0.3）。
+    日次キャップ 250/日 は spend limit より手前で先に効く水準。バズ時は env で一時的に引き上げる運用。
+  - **競合対策（参謀レビュー反映・2026-05-26）**: Blobs に native atomic increment は無いが、
+    **ETag 条件付き書き込み（`onlyIfMatch`／`onlyIfNew`）＋楽観ロックのリトライ**（`updateBlobJson`）で
+    read-modify-write の lost-update／天井の取りこぼしを実質解消。並列バーストでも CAS で取りこぼさない。
+    リトライ上限（5回）到達時のみ最後に読めた値でのベストエフォート判定。
+  - **fail 挙動を層別に分離（参謀レビュー反映）**: 日次キャップ（お金の天井）は Blobs 障害時 **fail-CLOSED**
+    （支出保護を最優先する方針と整合）。IPごと（公平性目的）は **fail-open**（正規ユーザーを巻き込まない）。
+  - **IPv6 は先頭4グループ（≒/64）に丸めてキー化**（`ipBucket`）。完全アドレスだと 1 ユーザーが /64 内に
+    無限のアドレスを持てて IP 制限が無意味化するため。
+  - **日次リセットは JST 0時**（`jstDateKey`）。UTC（≒9時 JST）だと日本の夜ピークで枯れやすいため修正。
+  - **env は安全パース**（`envInt`）: 不正値・負値は警告して既定値、`0` は有効（緊急全停止スイッチ）。
+  - ゲート順は「安価なローカル検証（method/origin/入力）→ Blobs/外部 I/O」に整列（無駄な Blobs 書込みを削減）。
+  - 採用理由: 同一基盤で完結・追加課金なし・口座不要。`@netlify/blobs` 依存は**関数のみ**で、
+    フロントは素の HTML/JS のまま（依存ゼロ方針はフロントに適用）。単体テストは store 注入＋動的 import で依存解決不要に保った（27 件 pass）。
+  - 残トレードオフ: ① CAS リトライ上限超の極端な競合時はベストエフォート（実害は spend limit が backstop）。
+    ② IPキーは時間経過で増える（各キー極小・将来クリーンアップ余地）。
+    ③ Turnstile は使い捨てトークンだが攻撃者は新規トークンを都度取得可能＝「本命防御」は過信しない（下記 残論点参照）。
+- 補助（実装予定）: 上流 429/529 受信時の短期クールダウン（ブレーカーに相乗り）。
+- Anthropic spend limit＋80%アラートは「最後の堤防」。集計遅延・枯渇停止があり**単独では不十分**。
+- 注: Origin チェック・`busy` フラグは**コストドレイン防御として数えない**（偽装/フロント限定で無力）。
+  旧インメモリ rate limit は分散環境で無効だったため Blobs 版へ置換済み。
+
+#### 残る FUNDAMENTAL 論点（参謀 devil・2026-05-26／要ユーザー判断・自走で方針変更しない）
+
+1. **日次キャップは「安価な恒久 DoS」の的になり得る**。攻撃者は 1日 250 回 POST するだけで変換機能を
+   無料で止め続けられる（503）。ただし静的ページ＋AdSense は 503 でも表示されるため「収益ゼロ恒久化」は
+   devil の過大評価（ページと広告は出る）。とはいえ機能が死ねば離脱は進む。緩和の選択肢:
+   (a) 現状受容（spend limit が損失上限、攻撃は運用で検知）/ (b) 超過時も結果欄だけ「店じまい」にしページ＋広告は維持（実装済みの挙動に近い）/ (c) 日次キャップを上げ、異常検知＋強 Turnstile に倒す。
+2. **「Turnstile が bot 防御の本命」は過信しない**。トークンは Cloudflare 側で使い捨て（再利用は拒否）だが、
+   攻撃者はヘッドレス／解法サービスで**都度新規トークンを取得可能**。Turnstile は手間を上げるが硬い壁ではない。
+   実質の最終的なコスト天井は「日次キャップ＋spend limit」と認識する。
+3. **fail-closed の是非**（日次キャップ）。支出保護優先で fail-closed にしたが、Blobs 障害時は変換が一時停止する。
+   可用性を優先するなら fail-open に戻す選択もある（その場合 Blobs 障害中は spend limit のみが頼り）。
+
+### 構造リファクタリング（2026-05-26・保守性向上）
+
+`convert.mjs`（342行）を責務ごとに分割し、ハンドラを薄くした。フロント `index.html` も CSS/JS を分離（ビルド不要のまま）。
+- バックエンド: `netlify/functions/lib/{anthropic,ratelimit,security,validation}.mjs` ＋ 薄い `convert.mjs`。テストは各モジュール隣＋ハンドラ結合テスト（`lib/handler.test.mjs`）。計36件 pass。
+- フロント: `web/{index.html,styles.css,app.js}`。公開前に差し替える設定（TURNSTILE/ADSENSE）は `app.js` 冒頭の「公開前に差し替える設定」ブロックに集約。
+- 参謀レビュー反映: 全テストを `lib/` 配下に集約（top-level 関数でなく import グラフ外＝デプロイ対象外）、`parseIkezuResponse` に失敗 `reason` を付与、502メッセージ3種を維持（挙動不変）、ハンドラ結合テスト追加、`security.mjs` を純粋/IO でセクション化。
+
+#### 参謀 devil が挙げた要ユーザー判断の積み残し → ✅ 解決（2026-05-26）
+
+1. ✅ **死蔵ファイル `functions/api/convert.js` を削除**（殿承認）。本番にもテストにも不使用で誤認リスクのみだったため除去。`functions/` ディレクトリごと削除。
+2. ✅ **`SYSTEM_PROMPT` は `lib/anthropic.mjs` を唯一の正に一本化**（殿承認）。CLAUDE.md は全文転記をやめ「実体はコード／全文は転記しない」と参照に切替。残る実体は コード1箇所のみ（死蔵ファイル削除で重複も解消）。
+
+## A. 中継関数の移植時に必ず直す（reviewer 指摘）
+
+移植先 `netlify/functions/convert.js` を作る際、以下を満たすこと。
+
+- **[CRITICAL] 空応答／途中切れを 200 で返さない。** Anthropic が 200＋空 `content`、または
+  `stop_reason: "max_tokens"` で途中切れすると、現コードは `JSON.parse("")` 失敗 → `{ikezu:""}` を
+  200 で返す。空文字・パース失敗は明示的に 502（京都弁メッセージ）にする。`max_tokens:300` は
+  JSON ラッパ込みで日本語長文だと切れ得るので、出力検証を必ず入れる。
+- **[MAJOR] `parsed.ikezu` の型検証。** `typeof parsed.ikezu === "string"` を確認。オブジェクト／配列が
+  来たら弾く（フロントで `[object Object]` 表示を防ぐ）。
+- **[MAJOR] Anthropic のステータス／本文をログに残す。** 401（キー誤り）/429（レート）/529（過負荷）を
+  一律 502 に潰さず、`console.error` で `r.status` を記録。ユーザー向け表示は京都弁のまま。
+- **[MAJOR] 純粋関数に分割してテスト可能化。** `validateInput(text)` / `buildAnthropicBody(text)` /
+  `parseIkezuResponse(rawText)` を I/O から切り出し、最も壊れやすい「LLM 出力パース」を単体テストする。
+- **[MINOR] `body.text` の型チェック**（`typeof === "string"` 先行）、**メソッド/CORS の明示拒否**。
+
+## B. 本番公開の必須ゲート（reviewer [MAJOR] ＋ devil [FUNDAMENTAL]）
+
+- **レート制限を「やること」から「公開ブロッカー」に格上げ。** 現状コードの保護は 200 文字＋空チェックのみ。
+  認証なし公開 POST なので、ループで叩けば spend limit を数時間で枯渇＝**バズの最中に落ちる**。
+  Netlify では Cloudflare のレート制限ルールは使えないため、(a) 前段に Cloudflare を DNS/プロキシで置く、
+  (b) Turnstile をフロントに入れ関数でトークン検証、のいずれか。依存最小方針とは (b) が両立しやすい。
+- **Origin/Referer チェック。** 他サイトからの無断埋め込みで課金を食われるのを防ぐ。
+- **spend limit は最後の堤防であって防御ではない。** 80% 到達アラートを必ず設定。
+
+## C. フロント雛形を決定事項に合わせる（reviewer 指摘）
+
+- `web/index.html` L14-15 の AdSense コメントが**旧前提（自動広告・`ca-pub-XXXX`）**のまま。
+  決定は「手動ユニット・`ca-pub-3511287061760981` 直挿し・結果カードから離す」。雛形を差し替える。
+- `og:url` 欠落、`og:image` が `https://example.com/ogp.png` のダミー。シェア最重要設計に対し未整備。
+  `ikezu.gatowostudio.com` 用に差し替え＋カード画像を用意。
+
+## D. デプロイ設定の具体化（reviewer 指摘）
+
+- **`netlify.toml` 不在。** 本家のもの（publish=dist / Astro build）は流用不可。
+  ikezu 用に publish ディレクトリ（`web`）、functions ディレクトリ、`/api/convert` → 関数への
+  rewrite を定義する。これが無いと `npx netlify dev` が動かない。
+
+## E. ユーザー判断待ち（devil [FUNDAMENTAL]/[STRUCTURAL]） — 自走で変更しない
+
+CLAUDE.md の方針に従い、以下は W が独断で方針変更せず、ユーザー判断を仰ぐ。判断結果が出たら
+本 ADR を更新し、必要なら ADR-0001 を改訂・置き換える。
+
+1. **[FUNDAMENTAL] 収益の定義。** → ✅ **解決（2026-05-25）: AdSense 収益事業として進める**。
+   コスト試算（Haiku 4.5 = 入力 $1 / 出力 $5 per 1M tok、`max_tokens 300`＋prompt caching）の結果、
+   **1 変換 ≈ 0.2〜0.3 円**で、通常利用（1 訪問 1 変換＋広告閲覧）なら即赤字ではなく均衡〜微黒。
+   赤字化の主因は Haiku の素コストではなく「レート制限なしの悪用」と「1PV で多数変換」。
+   対策として **spend limit（月 1,000〜2,000 円・80% アラート）＋レート制限を公開必須ゲート**にし、
+   損失の上限を固定する。
+   （旧記載）devil の試算では、無料 LLM 変換＋シェア前提だと「変換コストは積み上がるのに
+   広告表示はシェア閲覧者に届かない＝バズるほど赤字」の構造。定義次第で A/B も pub ID 戦略も変わる。
+2. **[FUNDAMENTAL] 同一 pub ID の巻き添えリスク。** AdSense 措置はルートドメイン単位で効き得るため、
+   「嫌味生成器」がポリシー措置を受けると本家の収益まで巻き添えになり得る。省力化（同一 pub ID）と
+   隔離（別 pub ID/別サイト）はトレードオフ。ADR-0001 はこの裏面を未評価。
+3. **[FUNDAMENTAL] コンテンツ／ブランドのポリシー適合。** 特定個人攻撃を想起させるプリセット
+   （「あなたは口だけですね」等）と、対人攻撃用途のシェア拡散は、AdSense ハラスメントポリシーおよび
+   Anthropic 使用ポリシーに抵触し得る。出力モデレーション層が現状ゼロ。
+4. **[STRUCTURAL] A vs B の再検討。** B 採用の主動機「和風デザイン維持」は、Astro の `.astro` に素の
+   HTML/CSS/JS を scoped で載せれば A でも両立可能（＝「デザイン維持には B が必要」は偽の二者択一）。
+   薄いページの運用ポリシーリスクは B（独立 1 枚）の方が高い。
+5. **[OBSERVATIONAL] 「不調なら A へ移行」は、却下したはずの選択肢 C（試作→移植）の後出し**。一貫性に留意。
+6. **[STRUCTURAL] 「LLM 必須＝参入障壁」は逆。** 汎用 LLM で代替可能＝コモディティ。差別化は few-shot の
+   質・トーンの一貫性・文化的正確さにしかない。システムプロンプト全文を CLAUDE.md に公開している点は
+   資産の自己開示でもある（公開リポジトリにする場合は要検討）。
+7. **[FUNDAMENTAL] AdSense 同意管理（CMP）** → ✅ **解決（2026-05-25）: (a) Google 認定 CMP を採用**。
+   自作 Cookie バナーは撤去し、AdSense「プライバシーとメッセージ」で GDPR メッセージを有効化する（コンソール操作・公開ゲート）。以下は判断の経緯。
+   2024年〜、EEA/英国/スイス向けは **Google 認定 CMP＋IAB TCF v2.2** が必須。
+   現状の自作 localStorage バナーはこれを満たさず、拒否導線も無い（GDPR 上は強制同意で無効化の恐れ）。選択肢:
+   - (a) AdSense 管理画面の「**プライバシーとメッセージ（Funding Choices）**」で認定 CMP を有効化＝正攻法。
+     拒否導線も自動で付き、TC String を生成する。自作バナーは撤去または役割再定義。
+   - (b) **日本向けのみと割り切り**、EEA では広告制限を許容する旨を明文化（外部送信規律の通知は (a)(b) いずれでも必要）。
+   同一 pub ID のため**本家アカウントを巻き込む**論点（E-2）とも直結。公開ゲート 4。
