@@ -133,9 +133,10 @@ function trackEvent(name) {
   window.gtag?.("event", name);
 }
 
-// ── AdSense（A+B 構成）──────────────────────────────────────────
-//   A: 自動広告 Vignette（全画面・ページ遷移時）＆ アンカー（画面下固定）… AdSense 管理画面で有効化
+// ── AdSense ──────────────────────────────────────────
 //   B: 結果直下の手動ディスプレイ広告 … #ad-zone に余白＋「広告」ラベル＋区切り線で分離（誤クリック対策）
+//   A: 自動広告 Vignette/アンカーは「見送り」。現行 AdSense はサブドメイン限定スコープが不可
+//      （2023-03 にサブドメイン管理を廃止しルートへ集約）→ 本家を巻き込むため不採用。詳細 ADR-0003 追記。
 // ⚠️ 変換結果を広告で覆って閉じさせる作りは AdSense 規約違反（ポップアップ／強制インタラクション）。やらない。
 function loadAdSense() {
   if (!ADSENSE_ENABLED) return;
@@ -144,7 +145,7 @@ function loadAdSense() {
   loader.crossOrigin = "anonymous";
   loader.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + ADSENSE_CLIENT;
   document.head.appendChild(loader);
-  // 自動広告（Vignette/アンカー）は管理画面側で有効化。以下は結果直下の手動ユニット（任意）。
+  // 以下は結果直下の手動ユニット（B）。自動広告（A）は見送り（ADR-0003 追記）。
   if (ADSENSE_SLOT) {
     const zone = $("ad-zone");
     const label = document.createElement("div"); // 結果と広告を視覚的に分離（誤クリック対策）
