@@ -1,5 +1,7 @@
 [
   { "url": "/", "label": "いけず変換所トップ" },
-  { "url": "/jiten/", "label": "京都のいけず一覧" },
+  { "url": "/jiten/", "label": "京都のいけず一覧", "related": true },
+  { "url": "/reibun/", "label": "シーン別 いけず例文集", "related": true },
+  { "url": "/ikezu-towa/", "label": "「いけず」とは？", "related": true },
   { "url": "/privacy.html", "label": "プライバシーポリシー" }
 ]

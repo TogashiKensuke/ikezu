@@ -69,6 +69,7 @@ footer{ text-align:center; margin-top:22px; font-family:'Shippori Mincho B1',ser
 /* 404 ページの「戻る」リンク。.convert のボタン見た目にリンク用の調整を足す */
 .convert.back-home{ display:block; text-align:center; text-decoration:none; }
 .footer-link{ color:#8a8170; text-decoration:underline; }
+footer .disclaimer{ margin:0 0 6px; line-height:1.8; } /* 全ページ共通の注意書き（site.disclaimer） */
 .site-nav{ display:flex; flex-wrap:wrap; justify-content:center; gap:4px 16px; margin-top:6px; }
 /* コンテンツ途中・末尾の広告枠（app.js が「広告」ラベル＋広告を差し込む。未設定なら空のまま） */
 .ad-zone{ margin-top:30px; }
@@ -88,9 +89,15 @@ footer{ text-align:center; margin-top:22px; font-family:'Shippori Mincho B1',ser
 .prose p{ font-size:14.5px; margin:8px 0; }
 .prose a{ color:var(--vermilion); }
 .prose footer a{ color:#8a8170; }
+.prose footer p{ font-size:inherit; margin:0 0 6px; } /* フッターの注意書きを本文の段落（.prose p）の見た目にしない */
 .prose table{ width:100%; border-collapse:collapse; font-size:13px; margin:10px 0; }
 .prose th,.prose td{ border:1px solid rgba(22,50,79,.25); padding:7px 9px; text-align:left; vertical-align:top; }
 .prose th{ background:rgba(22,50,79,.06); font-weight:600; }
 .prose .meta{ font-size:12.5px; color:#8a8170; }
+.prose ul,.prose ol{ font-size:14.5px; padding-left:1.4em; margin:8px 0; }
+.prose li{ margin:4px 0; }
+.prose ol.refs{ font-size:12.5px; color:#5b5345; word-break:break-all; } /* 参考文献は本文より小さく */
 .prose .article-lead{ font-size:15px; margin:14px 0 6px; }
+.prose .article-disclaimer{ font-size:13px; color:#5b5345; background:rgba(183,65,14,.06); border-left:3px solid var(--vermilion);
+                          padding:8px 12px; margin:12px 0 4px; }
 .prose .entry-honne{ font-family:'Shippori Mincho B1',serif; color:var(--vermilion); margin:0 0 4px; }

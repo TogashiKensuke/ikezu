@@ -9,7 +9,8 @@ import Eleventy from "@11ty/eleventy";
 import { isoDate } from "../eleventy.config.mjs";
 
 const root = (rel) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
-const site = JSON.parse(await readFile(root("web/_data/site.json"), "utf8"));
+const readJson = async (rel) => JSON.parse(await readFile(root(rel), "utf8"));
+const site = await readJson("web/_data/site.json");
 
 let pages; // { url, content }[]
 const page = (url) => pages.find((p) => p.url === url);
@@ -19,6 +20,15 @@ const withoutComments = (html) => html.replace(/<!--[\s\S]*?-->/g, "");
 const attr = (html, re) => html.match(re)?.[1];
 // コンテンツページ＝トップ・プライバシーポリシー以外のインデックス対象ページ（辞典・例文・コラム）
 const contentPages = () => htmlPages().filter((p) => !isNoindex(p.content) && !["/", "/privacy.html"].includes(p.url));
+// ページ専用データ（*.11tydata.json）の項目に、必須の値がすべて入っているか
+const readPageData = (name) => readJson(`web/${name}.11tydata.json`);
+function assertFilled(items, keys, label) {
+  assert.ok(Array.isArray(items) && items.length > 0, `${label} が空`);
+  for (const item of items) {
+    for (const key of keys) assert.ok(item[key], `${label} ${item.id ?? item.honne ?? "?"} の ${key} が空`);
+  }
+}
+
 const JSON_LD = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/;
 const decodeEntities = (s) =>
   s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -39,6 +49,13 @@ test("全 HTML ページで、?q= を URL から外すスクリプトが ga.js �
     assert.ok(strip > 0 && ga > 0, p.url);
     assert.ok(strip < ga, p.url);
   }
+});
+
+test("娯楽・ジョークのサイトである旨の注意書きが、全ページのフッターと記事ページの冒頭に出る", () => {
+  assert.ok(site.disclaimer, "site.json の disclaimer が空");
+  const shown = (html, cls) => new RegExp(`class="${cls}">[^<]*${site.disclaimer}`).test(html);
+  for (const p of htmlPages()) assert.ok(shown(p.content, "disclaimer"), p.url);
+  for (const p of contentPages()) assert.ok(shown(p.content, "article-disclaimer"), p.url);
 });
 
 test("インデックス対象のページは description を持ち、canonical と og:url が正しい URL を指す", () => {
@@ -88,10 +105,24 @@ test("広告枠は ads.js に定義済みのユニットだけを使い、枠の
   }
 });
 
+test("広告を出す記事ページは記事内広告とマルチプレックスを 1 枠ずつ持つ（オーナー決定・2 枠）", () => {
+  for (const p of contentPages()) {
+    const units = [...p.content.matchAll(/data-ad-unit="([^"]+)"/g)].map((m) => m[1]).sort();
+    const hasAds = p.content.includes('<script src="/ads.js"></script>');
+    assert.deepEqual(units, hasAds ? ["article", "multiplex"] : [], p.url);
+  }
+});
+
 test("noindex のページ（404 など中身の無いページ）には広告を出さない（AdSense 規約）", () => {
   for (const p of htmlPages().filter((p) => isNoindex(p.content))) {
     assert.ok(!/ads\.js|adsbygoogle|pagead2|data-ad-unit/.test(p.content), p.url);
   }
+});
+
+test("記事ページは nav.json に related: true で登録されている（あわせて読みたいに出る）", async () => {
+  const nav = await readJson("web/_data/nav.json");
+  const related = nav.filter((n) => n.related).map((n) => n.url).sort();
+  assert.deepEqual(related, contentPages().map((p) => p.url).sort());
 });
 
 // 記事ページの前提（ADR-0004「記事ページを足すときの前提」）。
@@ -110,26 +141,32 @@ test("コンテンツページは Article の JSON-LD（公開日 ≦ 更新日�
 });
 
 test("いけず一覧のデータは全項目そろっていて、すべてページに表示される", async () => {
-  const data = JSON.parse(await readFile(root("web/jiten.11tydata.json"), "utf8"));
-  const entries = [...data.classic, ...data.original];
-  for (const e of entries) {
-    for (const key of ["id", "phrase", "honne", "note"]) assert.ok(e[key], `${e.id ?? "?"} の ${key} が空`);
-  }
-  // 作例の解説で禁止する伝聞表現。作例は当サイトが作ったもので、世間で言われているかのように書かない（#13・オーナー決定）
-  // 語の列挙には限界があるので、作例の解説は「〜作例です」で終える書式も合わせて守る
-  const HEARSAY = /とされ|言われ|いわれ|語られ|紹介され|知られ|伝わ/;
-  for (const e of data.original) {
-    assert.ok(!HEARSAY.test(e.note), `作例 ${e.id} の解説が伝聞調になっている`);
-    assert.match(e.note, /作例です。$/, `作例 ${e.id} の解説は「〜作例です。」で終える`);
-  }
-  const html = page("/jiten/").content;
-  const rendered = html.match(/<section class="entry"/g) ?? [];
+  const { entries } = await readPageData("jiten");
+  assertFilled(entries, ["id", "phrase", "honne", "note"], "いけず一覧の項目");
+  const rendered = page("/jiten/").content.match(/<section class="entry"/g) ?? [];
   assert.equal(rendered.length, entries.length);
-  // 定番は「作例」の見出しより前、作例は後ろに出る（定番と作例をはっきり分けて表示する・#13 オーナー決定）
-  const originalHeading = html.indexOf("<h2>いけず変換所の作例</h2>");
-  assert.ok(originalHeading > 0);
-  for (const e of data.classic) assert.ok(html.indexOf(`id="${e.id}"`) < originalHeading, `定番 ${e.id} が作例の章にある`);
-  for (const e of data.original) assert.ok(html.indexOf(`id="${e.id}"`) > originalHeading, `作例 ${e.id} が定番の章にある`);
+});
+
+test("シーン別いけず例文集のデータは全項目そろっていて、すべてページに表示される", async () => {
+  const { scenes } = await readPageData("reibun");
+  assertFilled(scenes, ["id", "name", "intro"], "シーン");
+  for (const s of scenes) assertFilled(s.examples, ["honne", "ikezu"], `シーン ${s.id} の例文`);
+  // 記事内広告は最後のシーンの後ろに置かない（末尾のマルチプレックスと近づきすぎるため）
+  assert.equal(scenes.filter((s) => s.adAfter).length, 1, "adAfter はちょうど 1 シーン");
+  assert.ok(!scenes.at(-1).adAfter, "adAfter を最後のシーンに付けない");
+  const examples = scenes.flatMap((s) => s.examples);
+  const rendered = page("/reibun/").content.match(/<div class="ex">/g) ?? [];
+  assert.equal(rendered.length, examples.length);
+});
+
+test("本文の「参考[n]」は参考文献リストの範囲内の番号を指す", () => {
+  for (const p of contentPages()) {
+    const cited = [...p.content.matchAll(/参考\[(\d+)\]/g)].map((m) => Number(m[1]));
+    if (cited.length === 0) continue;
+    const refs = p.content.match(/<ol class="refs">([\s\S]*?)<\/ol>/)?.[1] ?? "";
+    const count = (refs.match(/<li>/g) ?? []).length;
+    assert.ok(Math.max(...cited) <= count, `${p.url}: 参考[${Math.max(...cited)}] に対して参考文献が ${count} 件`);
+  }
 });
 
 test("ページ内の項目アンカー（id）は重複しない", () => {

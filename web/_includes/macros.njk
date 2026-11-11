@@ -2,14 +2,14 @@
   ページ共通の部品。使い方: {% from "macros.njk" import example, entry %}
 -#}
 
-{#- 本音 → いけず の変換例 1 件（トップの「変換の例」など）。
+{#- 本音 → いけず の変換例 1 件。
     honne … 本音（「本音：」は付けない） / ikezu … いけず発言（「」は付けない） -#}
 {% macro example(honne, ikezu) -%}
 <div class="ex"><div class="honne">本音：{{ honne }}</div>
         <div class="ikz">「{{ ikezu }}」</div></div>
 {%- endmacro %}
 
-{#- 読み物ページの項目 1 件：表向きの言葉 → 本音 → 解説（いけず一覧・シーン別例文など）。
+{#- 読み物ページの項目 1 件：表向きの言葉 → 本音 → 解説。
     id はページ内アンカー（ページ内で一意・tests/site.test.mjs で検証） -#}
 {% macro entry(id, phrase, honne, note) -%}
 <section class="entry" id="{{ id }}">

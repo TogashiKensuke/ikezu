@@ -9,7 +9,7 @@
     ads           … true なら ads.js を読み込み、ページ内の <div class="ad-zone" data-ad-unit="キー"> に広告を差し込む
                     （キーは ads.js の ADSENSE_UNITS。result はトップ専用。article / multiplex はどのページでも使える）
     frameClass    … <main class="frame"> に足すクラス（読み物ページは prose）
-  ブロック: head（追加の head 要素）/ main（本文）/ footerNotes（フッターの注意書き）/ scripts（追加スクリプト）
+  ブロック: head（追加の head 要素）/ main（本文）/ footerNotes（ページ固有の注意書き。全ページ共通の site.disclaimer の後ろに出る）/ scripts（追加スクリプト）
 -#}
 {%- set pageTitle = fullTitle or (title + "｜" + site.name) -%}
 {%- set pageUrl = site.url + page.url -%}
@@ -67,6 +67,7 @@
   <main class="frame{% if frameClass %} {{ frameClass }}{% endif %}">
 {% block main %}{% endblock %}
     <footer>
+      <p class="disclaimer">※ {{ site.disclaimer }}</p>
       {% block footerNotes %}{% endblock %}
       <nav class="site-nav" aria-label="サイト内リンク">
         {%- for item in nav %}{% if item.url != page.url %}

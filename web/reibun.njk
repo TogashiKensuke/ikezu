@@ -1,0 +1,32 @@
+---
+title: シーン別 いけず例文集
+fullTitle: もし京都風に言うたら？ シーン別 いけず例文集｜京都弁の言葉遊び・職場やご近所のあるある
+description: 職場・ご近所・家族のあるある本音を、もし京都風の“いけず”（遠回しな嫌味）で言うたら？ シーン別に並べた言葉遊びの例文集です。すべていけず変換所の作例です。
+ogDescription: あるある本音を、もし京都風の“いけず”で言うたら？ シーン別の言葉遊び例文集。
+lead: 「直接言うたら角が立つ」あるある本音を、もし京都風の“いけず”で言うたら──ほめ言葉やねぎらいに包んだ言い換えを、場面ごとに並べた言葉遊びです。
+published: 2026-11-11
+updated: 2026-11-11
+ads: true
+caution: true
+---
+{% extends "article.njk" %}
+{% from "macros.njk" import example %}
+{#- 例文は隣の reibun.11tydata.json（すべて当サイトの作例）。記事内広告はデータの adAfter: true のシーンの後ろに出す。
+    狙うクエリ: 「いけず 例文」「京都弁 嫌味 例」（言葉遊びを探す層。トップの「京都弁 皮肉 変換」とは競合させない・#14） -#}
+
+{% block body %}
+      <h2>この例文集について</h2>
+      <p>ここに並べたのは、いけず変換所が作った言葉遊びの例文です。実在の京都の言い回しを集めたものではありまへん。表向きはほめたりねぎらったりしながら、本音をそっと忍ばせる“いけず”の型を、身近なあるあるに当てはめています。京都でよく語られる定番は<a href="/jiten/">京都のいけず一覧</a>にまとめています。</p>
+
+      {%- for scene in scenes %}
+      <h2 id="{{ scene.id }}">{{ scene.name }}</h2>
+      <p>{{ scene.intro }}</p>
+      {%- for ex in scene.examples %}
+      {{ example(ex.honne, ex.ikezu) }}
+      {%- endfor %}
+      {%- if scene.adAfter %}
+
+      <div class="ad-zone" data-ad-unit="article"></div>
+      {%- endif %}
+      {%- endfor %}
+{% endblock %}

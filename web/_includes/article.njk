@@ -4,6 +4,14 @@
   front matter は base.njk のものがすべて使える（ogType / frameClass はここで固定）。加えて:
     published / updated … 公開日・更新日（必須・YYYY-MM-DD）。JSON-LD と sitemap の lastmod はここからだけ出す
     lead                … h1 直下の導入文（任意）
+    caution             … true なら本文の後に共通の「使うときの心得」を出す（例文を載せるページ向け）
+  h1・lead の直後に site.disclaimer（娯楽・ジョークのサイトである旨）を出す。ページ本文で同じ趣旨を繰り返さない
+  （書いてよいのはページ固有の注意だけ。例: 「誇張や俗説を多く含みます」）。
+  本文の後ろ（心得 → 末尾の広告 → あわせて読みたい → 変換所への導線）はこのレイアウトが出すので、ページには書かない。
+  あわせて読みたいの一覧は web/_data/nav.json の related: true の項目（自ページ以外）。記事を足したら必ず related: true で登録する（テストで検証）。
+  参考文献など記事の最後に置くものは block references に書く（リンクの並びなので広告より後ろ・最後尾に出す）。
+  広告: 本文中の記事内広告（data-ad-unit="article"）はページが章の切れ目に 1 つ置き、末尾のマルチプレックスはここで出す。
+        どちらもリンクやボタンの直後には置かない（ADR-0003）。
   データの置き場所など記事ページの決まりは ADR-0004「記事ページを足すときの前提」を参照。
   ads: true を付けるかは、中身の量を見てオーナーが確認する（中身の薄いページに広告を出さない）。
 -#}
@@ -40,6 +48,27 @@
       {%- if lead %}
       <p class="article-lead">{{ lead }}</p>
       {%- endif %}
+      {#- フッターと同じ文言をあえて冒頭にも出す。記事は検索から直接入る読者が多く、フッターまで読まない人にも
+          「娯楽・ジョークのサイト」であることを最初に示すため（2026-11-11 オーナー要望） #}
+      <p class="article-disclaimer">{{ site.disclaimer }}</p>
 {% block body %}{% endblock %}
+      {%- if caution %}
+
+      <h2>使うときの心得</h2>
+      <p>いけずは、相手が含みに気づいてくれてはじめて成り立つ話法です。通じない相手にはただの嫌味ですし、使いすぎれば信頼をなくします。本気で困っていることは、きちんと言葉にして伝えるのがいちばんどす。実在の人を特定できる形で SNS に載せるのも、お控えやす。</p>
+      {%- endif %}
+      {%- if ads %}
+
+      <div class="ad-zone" data-ad-unit="multiplex"></div>
+      {%- endif %}
+
+      <h2>あわせて読みたい</h2>
+      <ul class="related">
+        {%- for item in nav %}{% if item.related and item.url != page.url %}
+        <li><a href="{{ item.url }}">{{ item.label }}</a></li>
+        {%- endif %}{% endfor %}
+      </ul>
+      <p>言いたいけど言えない本音は、<a href="/">いけず変換所</a>で京都弁の一言に仕立て直せます。</p>
+{% block references %}{% endblock %}
     </article>
 {% endblock %}
