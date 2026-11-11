@@ -1,14 +1,20 @@
 {#-
-  ページ共通の部品。使い方: {% from "macros.njk" import example %}
+  ページ共通の部品。使い方: {% from "macros.njk" import example, entry %}
 -#}
 
-{#- 本音 → いけず の例 1 件。
-    honne … 本音（「本音：」は付けない） / ikezu … いけず発言（「」は付けない）
-    tryLink … true なら「この本音を変換してみる」リンク（/?q= 付き・issue #11）を付ける -#}
-{% macro example(honne, ikezu, tryLink=false) -%}
+{#- 本音 → いけず の変換例 1 件（トップの「変換の例」など）。
+    honne … 本音（「本音：」は付けない） / ikezu … いけず発言（「」は付けない） -#}
+{% macro example(honne, ikezu) -%}
 <div class="ex"><div class="honne">本音：{{ honne }}</div>
-        <div class="ikz">「{{ ikezu }}」</div>
-        {%- if tryLink %}
-        <a class="ex-try" href="/?q={{ honne | urlencode }}">この本音を変換してみる</a>
-        {%- endif %}</div>
+        <div class="ikz">「{{ ikezu }}」</div></div>
+{%- endmacro %}
+
+{#- 読み物ページの項目 1 件：表向きの言葉 → 本音 → 解説（いけず一覧・シーン別例文など）。
+    id はページ内アンカー（ページ内で一意・tests/site.test.mjs で検証） -#}
+{% macro entry(id, phrase, honne, note) -%}
+<section class="entry" id="{{ id }}">
+        <h3>「{{ phrase }}」</h3>
+        <p class="entry-honne">本音：{{ honne }}</p>
+        <p>{{ note }}</p>
+      </section>
 {%- endmacro %}

@@ -1,4 +1,5 @@
 [
   { "url": "/", "label": "いけず変換所トップ" },
+  { "url": "/jiten/", "label": "京都のいけず一覧" },
   { "url": "/privacy.html", "label": "プライバシーポリシー" }
 ]

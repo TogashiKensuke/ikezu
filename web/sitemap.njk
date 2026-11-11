@@ -4,12 +4,15 @@ eleventyExcludeFromCollections: true
 ---
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Eleventy が自動生成（web/sitemap.njk）。noindex のページと eleventyExcludeFromCollections のページは載せない。
-     lastmod は省略（ビルド環境ではファイル日時が当てにならないため）。 -->
+     lastmod は記事ページの front matter の updated からだけ出す（ファイル日時はビルド環境で当てにならないため使わない）。 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 {%- for p in collections.all %}
 {%- if not p.data.noindex %}
   <url>
     <loc>{{ site.url }}{{ p.url }}</loc>
+    {%- if p.data.updated %}
+    <lastmod>{{ p.data.updated | isoDate }}</lastmod>
+    {%- endif %}
   </url>
 {%- endif %}
 {%- endfor %}

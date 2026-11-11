@@ -1,5 +1,7 @@
 {
   "name": "いけず変換所",
   "url": "https://ikezu.gatowostudio.com",
-  "ogImage": "/ogp.png"
+  "ogImage": "/ogp.png",
+  "publisher": "ガトヲスタジオ",
+  "publisherUrl": "https://gatowostudio.com"
 }

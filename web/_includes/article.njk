@@ -1,0 +1,45 @@
+{#-
+  読み物ページ（いけず一覧・シーン別例文・コラム）のレイアウト。base.njk を継承する（ADR-0004「記事ページを足すときの前提」）。
+  ページは {% extends "article.njk" %} で継承し、本文は block body に書く。
+  front matter は base.njk のものがすべて使える（ogType / frameClass はここで固定）。加えて:
+    published / updated … 公開日・更新日（必須・YYYY-MM-DD）。JSON-LD と sitemap の lastmod はここからだけ出す
+    lead                … h1 直下の導入文（任意）
+  データの置き場所など記事ページの決まりは ADR-0004「記事ページを足すときの前提」を参照。
+  ads: true を付けるかは、中身の量を見てオーナーが確認する（中身の薄いページに広告を出さない）。
+-#}
+{% extends "base.njk" %}
+{%- set ogType = "article" -%}
+{%- set frameClass = "prose" -%}
+{%- set publishedDate = published | isoDate -%}
+{%- set updatedDate = updated | isoDate -%}
+{%- set organization = { "@type": "Organization", "name": site.publisher, "url": site.publisherUrl } -%}
+
+{% block head %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": title,
+  "description": description,
+  "datePublished": publishedDate,
+  "dateModified": updatedDate,
+  "inLanguage": "ja",
+  "mainEntityOfPage": site.url + page.url,
+  "image": site.url + site.ogImage,
+  "author": organization,
+  "publisher": organization
+} | json | safe }}
+</script>
+{% endblock %}
+
+{% block main %}
+    <article>
+      <h1>{{ title }}</h1>
+      <p class="meta">公開 <time datetime="{{ publishedDate }}">{{ publishedDate }}</time>
+        {%- if updatedDate != publishedDate %} ／ 更新 <time datetime="{{ updatedDate }}">{{ updatedDate }}</time>{% endif %}</p>
+      {%- if lead %}
+      <p class="article-lead">{{ lead }}</p>
+      {%- endif %}
+{% block body %}{% endblock %}
+    </article>
+{% endblock %}

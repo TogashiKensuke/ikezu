@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFile, access } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import Eleventy from "@11ty/eleventy";
+import { isoDate } from "../eleventy.config.mjs";
 
 const root = (rel) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
 const site = JSON.parse(await readFile(root("web/_data/site.json"), "utf8"));
@@ -16,6 +17,9 @@ const htmlPages = () => pages.filter((p) => p.url.endsWith("/") || p.url.endsWit
 const isNoindex = (html) => html.includes('<meta name="robots" content="noindex" />');
 const withoutComments = (html) => html.replace(/<!--[\s\S]*?-->/g, "");
 const attr = (html, re) => html.match(re)?.[1];
+// コンテンツページ＝トップ・プライバシーポリシー以外のインデックス対象ページ（辞典・例文・コラム）
+const contentPages = () => htmlPages().filter((p) => !isNoindex(p.content) && !["/", "/privacy.html"].includes(p.url));
+const JSON_LD = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/;
 const decodeEntities = (s) =>
   s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
@@ -53,12 +57,13 @@ test("インデックス対象のページは description を持ち、canonical 
   }
 });
 
-test("JSON-LD は正しい JSON で、description が meta description と一致する", () => {
-  const html = page("/").content;
-  const json = JSON.parse(attr(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/));
-  const meta = decodeEntities(attr(html, /<meta name="description" content="([^"]*)"/));
-  assert.equal(json["@type"], "WebApplication");
-  assert.equal(json.description, meta);
+test("JSON-LD は正しい JSON で、description が meta description と一致する（JSON-LD を持つ全ページ）", () => {
+  assert.equal(JSON.parse(attr(page("/").content, JSON_LD))["@type"], "WebApplication");
+  for (const p of htmlPages().filter((p) => JSON_LD.test(p.content))) {
+    const json = JSON.parse(attr(p.content, JSON_LD));
+    const meta = decodeEntities(attr(p.content, /<meta name="description" content="([^"]*)"/));
+    assert.equal(json.description, meta, p.url);
+  }
 });
 
 test("sitemap はインデックス対象のページだけを載せ、robots.txt が sitemap を指す", () => {
@@ -89,16 +94,57 @@ test("noindex のページ（404 など中身の無いページ）には広告�
   }
 });
 
-// 記事ページの前提（ADR-0004「記事ページを足すときの前提」）。今は該当ページが無いので何も検査しないが、
-// #13 以降でコンテンツページが入った時点で効き始める。
-test("コンテンツページは Article の JSON-LD（公開日・更新日つき）を持つ", () => {
-  const content = htmlPages().filter((p) => !isNoindex(p.content) && !["/", "/privacy.html"].includes(p.url));
-  for (const p of content) {
-    const raw = attr(p.content, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+// 記事ページの前提（ADR-0004「記事ページを足すときの前提」）。
+test("コンテンツページは Article の JSON-LD（公開日 ≦ 更新日）を持ち、sitemap の lastmod が更新日と一致する", () => {
+  const sitemap = page("/sitemap.xml").content;
+  for (const p of contentPages()) {
+    const raw = attr(p.content, JSON_LD);
     assert.ok(raw, `${p.url} に JSON-LD が無い`);
     const json = JSON.parse(raw);
     assert.equal(json["@type"], "Article", p.url);
-    assert.ok(json.datePublished && json.dateModified, `${p.url} に公開日・更新日が無い`);
+    assert.match(json.datePublished, /^\d{4}-\d{2}-\d{2}$/, p.url);
+    assert.ok(json.dateModified >= json.datePublished, `${p.url} の更新日が公開日より前`);
+    const lastmod = new RegExp(`<loc>${site.url}${p.url}</loc>\\s*<lastmod>${json.dateModified}</lastmod>`);
+    assert.match(sitemap, lastmod, `${p.url} の sitemap の lastmod が更新日と一致しない`);
+  }
+});
+
+test("いけず一覧のデータは全項目そろっていて、すべてページに表示される", async () => {
+  const data = JSON.parse(await readFile(root("web/jiten.11tydata.json"), "utf8"));
+  const entries = [...data.classic, ...data.original];
+  for (const e of entries) {
+    for (const key of ["id", "phrase", "honne", "note"]) assert.ok(e[key], `${e.id ?? "?"} の ${key} が空`);
+  }
+  // 作例の解説で禁止する伝聞表現。作例は当サイトが作ったもので、世間で言われているかのように書かない（#13・オーナー決定）
+  // 語の列挙には限界があるので、作例の解説は「〜作例です」で終える書式も合わせて守る
+  const HEARSAY = /とされ|言われ|いわれ|語られ|紹介され|知られ|伝わ/;
+  for (const e of data.original) {
+    assert.ok(!HEARSAY.test(e.note), `作例 ${e.id} の解説が伝聞調になっている`);
+    assert.match(e.note, /作例です。$/, `作例 ${e.id} の解説は「〜作例です。」で終える`);
+  }
+  const html = page("/jiten/").content;
+  const rendered = html.match(/<section class="entry"/g) ?? [];
+  assert.equal(rendered.length, entries.length);
+  // 定番は「作例」の見出しより前、作例は後ろに出る（定番と作例をはっきり分けて表示する・#13 オーナー決定）
+  const originalHeading = html.indexOf("<h2>いけず変換所の作例</h2>");
+  assert.ok(originalHeading > 0);
+  for (const e of data.classic) assert.ok(html.indexOf(`id="${e.id}"`) < originalHeading, `定番 ${e.id} が作例の章にある`);
+  for (const e of data.original) assert.ok(html.indexOf(`id="${e.id}"`) > originalHeading, `作例 ${e.id} が定番の章にある`);
+});
+
+test("ページ内の項目アンカー（id）は重複しない", () => {
+  for (const p of htmlPages()) {
+    const ids = [...p.content.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], p.url);
+  }
+});
+
+test("isoDate は YYYY-MM-DD と YAML の日付だけを受け、それ以外はビルドを止める", () => {
+  assert.equal(isoDate("2026-11-11"), "2026-11-11");
+  assert.equal(isoDate(new Date(Date.UTC(2026, 10, 11))), "2026-11-11");
+  for (const bad of [undefined, "", "2026/11/11", "2026-11-11T00:00+09:00", "2026-13-40", "2026-02-30",
+                     new Date("2026-11-11T08:00:00+09:00")]) {
+    assert.throws(() => isoDate(bad), String(bad));
   }
 });
 
@@ -107,7 +153,7 @@ test("コンテンツページは Article の JSON-LD（公開日・更新日つ
 // 上限を変えるのはオーナーの判断を経てから。
 const MAX_CONTENT_PAGES = 10;
 test(`コンテンツページは ${MAX_CONTENT_PAGES} ページ以下（量産しない）`, () => {
-  const content = htmlPages().filter((p) => !isNoindex(p.content) && !["/", "/privacy.html"].includes(p.url));
+  const content = contentPages();
   assert.ok(content.length <= MAX_CONTENT_PAGES, `${content.length} ページある: ${content.map((p) => p.url).join(", ")}`);
 });
 
