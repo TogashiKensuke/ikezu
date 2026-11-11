@@ -1,4 +1,4 @@
-/* いけず変換所 — スタイル（和風・京都テーマ）。ビルド不要・index.html から <link> で読み込む。 */
+/* いけず変換所 — スタイル（和風・京都テーマ）。共通レイアウト base.njk から全ページで読み込む。 */
 :root{ --indigo:#16324f; --vermilion:#b7410e; --washi:#f3ece0; }
 *{ box-sizing:border-box; }
 body{ margin:0; font-family:'Zen Kaku Gothic New',sans-serif;
@@ -36,6 +36,7 @@ textarea:focus{ outline:none; border-color:var(--indigo); }
           box-shadow:0 4px 14px rgba(22,50,79,.25); }
 .convert:hover:not(:disabled){ background:#0f2538; transform:translateY(-1px); }
 .convert:disabled{ opacity:.6; cursor:default; }
+.turnstile{ margin-top:12px; display:flex; justify-content:center; } /* Turnstile ウィジェットの置き場（通常は非表示） */
 .result{ margin-top:22px; background:var(--indigo); border-radius:5px; padding:28px 24px;
          text-align:center; box-shadow:0 10px 30px rgba(22,50,79,.3); display:none; }
 .result.show{ display:block; animation:rise .5s ease both; }
@@ -62,5 +63,32 @@ footer{ text-align:center; margin-top:22px; font-family:'Shippori Mincho B1',ser
      padding:13px 15px; margin:10px 0; }
 .ex .honne{ font-size:12.5px; color:#8a8170; }
 .ex .ikz{ font-family:'Shippori Mincho B1',serif; font-size:15px; color:var(--indigo); margin-top:5px; line-height:1.85; }
+.ex-try{ display:inline-block; margin-top:6px; font-size:12.5px; color:var(--vermilion); }
+.ex-note{ font-size:12px; color:#8a8170; text-align:center; margin-top:8px; }
 .faq dt{ font-family:'Shippori Mincho B1',serif; font-size:14px; color:var(--indigo); margin-top:13px; }
 .faq dd{ font-size:13.5px; color:#3a352c; margin:4px 0 0; padding-left:1em; line-height:1.85; }
+/* 404 ページの「戻る」リンク。.convert のボタン見た目にリンク用の調整を足す */
+.convert.back-home{ display:block; text-align:center; text-decoration:none; }
+.footer-link{ color:#8a8170; text-decoration:underline; }
+.site-nav{ display:flex; flex-wrap:wrap; justify-content:center; gap:4px 16px; margin-top:6px; }
+/* コンテンツ途中・末尾の広告枠（app.js が「広告」ラベル＋広告を差し込む。未設定なら空のまま） */
+.ad-zone{ margin-top:30px; }
+.ad-zone:empty{ margin-top:0; } /* スロット未設定・未挿入の枠は余白も出さない */
+/* 在庫が無く広告が出なかった枠は、「広告」ラベルと区切り線ごと畳む（AdSense が ins に data-ad-status を付ける） */
+.ad-zone:has(ins[data-ad-status="unfilled"]){ display:none; }
+.ad-label{ font-size:11px; color:#8a8170; letter-spacing:2px; border-top:1px solid rgba(22,50,79,.15);
+           padding-top:14px; margin-bottom:6px; }
+
+/* ── 読み物ページ（front matter の frameClass: prose）── プライバシーポリシー・今後の辞典／コラム等 */
+.frame.prose{ max-width:680px; background:rgba(255,253,248,.8); padding:32px 26px; box-shadow:none;
+              color:#2a2620; line-height:1.9; }
+.prose h1{ font-size:24px; letter-spacing:2px; margin:0 0 6px; text-align:left; }
+.prose h2{ font-family:'Shippori Mincho B1',serif; font-size:17px; color:var(--indigo); margin:26px 0 6px;
+           border-left:4px solid var(--vermilion); padding-left:10px; }
+.prose p{ font-size:14.5px; margin:8px 0; }
+.prose a{ color:var(--vermilion); }
+.prose footer a{ color:#8a8170; }
+.prose table{ width:100%; border-collapse:collapse; font-size:13px; margin:10px 0; }
+.prose th,.prose td{ border:1px solid rgba(22,50,79,.25); padding:7px 9px; text-align:left; vertical-align:top; }
+.prose th{ background:rgba(22,50,79,.06); font-weight:600; }
+.prose .meta{ font-size:12.5px; color:#8a8170; }

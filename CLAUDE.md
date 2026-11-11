@@ -14,7 +14,9 @@
 
 ## アーキテクチャ
 
-- フロント: 静的サイト (`web/index.html` ＋ `web/styles.css` ＋ `web/app.js`、フレームワーク無し・ビルド不要)
+- フロント: 静的サイト。ページは `web/*.njk`（共通レイアウト `web/_includes/base.njk`）を **Eleventy** で `dist/` に生成する
+  （issue #12・ADR-0004）。`web/public/`（`app.js`＝変換画面・`ads.js`＝広告・`ga.js`＝同意の既定値と GA・`styles.css`・画像）は
+  素のまま丸ごとコピーされる。**公開されるのは `web/public/` の中身と `web/*.njk` から生成したページだけ**。クライアント側フレームワークは無し
 - バックエンド: Netlify Functions の関数 1 個（中継）
   - ブラウザ → `POST /api/convert` → 関数内で Claude API を呼ぶ
   - **API キーは関数の環境変数 `ANTHROPIC_API_KEY` のみ。クライアントには絶対に出さない。**
@@ -62,7 +64,7 @@
 詳細な判断経緯は `docs/decisions/0001-deployment-and-adsense.md` を参照。
 
 - **方針 B（独立サブドメイン）を採用**。`ikezu.gatowostudio.com` として、本家 gatowostudio.com とは
-  別ビルド・別デプロイの独立アプリにする。草案の和風デザイン（`web/index.html`）をそのまま生かす。
+  別ビルド・別デプロイの独立アプリにする。草案の和風デザイン（現 `web/index.njk`＋`web/_includes/base.njk`）をそのまま生かす。
   （対案 A＝本家に `/tools/ikezu/` として同一ビルド統合、は不採用。広告配信が不調なら A への移行を再検討する。）
 - **AdSense は既存承認を流用**：
   - パブリッシャー ID は本家と同じ **`ca-pub-3511287061760981`**。
@@ -71,45 +73,49 @@
   - ルートの `gatowostudio.com/ads.txt` が継承されるため、**同一 pub ID なら ads.txt の追加作業も不要**。
   - ⚠️ **プロキシ転送（`/tools/x` → 200 rewrite → サブドメイン）は広告が表示されない**ので禁止。
     サブドメインのページに **AdSense スクリプトを直接埋める**こと。
-  - 配信構成（A+B、2026-05-25 決定。詳細は `docs/decisions/0003-ad-display-strategy.md`）:
-    **自動広告 Vignette（全画面・遷移時）＋アンカー**、および**結果直下の手動ディスプレイ広告**
-    （結果カードのボタンから余白＋「広告」ラベル＋区切り線で分離）。
+  - 配信構成（詳細は `docs/decisions/0003-ad-display-strategy.md`）: **手動ユニットのみ**
+    （結果直下・解説途中の記事内・ページ末尾のマルチプレックス。各枠は余白＋「広告」ラベル＋区切り線で分離）。
+    **自動広告（Vignette/アンカー）は見送り**（AdSense はサブドメイン限定で ON にできず、本家を巻き込むため・2026-05-28）。
     ⚠️ **変換結果を広告で覆って閉じさせる「強制ポップアップ」は AdSense 規約違反（ポップアップ／強制インタラクション）→ 不採用**。
-    コードは `web/app.js` の `ADSENSE_ENABLED`（公開時 true）/`ADSENSE_SLOT` で制御。
+    コードは `web/public/ads.js` の `ADSENSE_ENABLED`（公開時 true）/`ADSENSE_UNITS`（手動ユニットの定義）で制御。
+    広告を出すページは front matter に `ads: true` を付け、本文に `<div class="ad-zone" data-ad-unit="キー">` を置く。
   - **同意管理は Google 認定 CMP（AdSense「プライバシーとメッセージ」）に委譲**（2026-05-25 決定）。
     自作の Cookie 同意バナーは撤去済み。EEA/英国/スイスは Google が同意メッセージを自動表示する。
-- **新規に作る必要があるもの**：プライバシーポリシーページ ＋ Cookie 同意バナー（AdSense 必須）。
-  本家 `C:\Dev\gatowo-studio` の `src/pages/privacy-policy.astro` と
-  `src/features/tools/solotask/components/CookieConsent.tsx` を参考にできる。
+- プライバシーポリシーは `web/privacy.njk`（出力は `/privacy.html`）に作成済み。Cookie 同意は上記の CMP に委譲（自作バナーは撤去済み）。
 
 ## コーディング規約
 
-- 依存は最小限。ビルド不要・素の HTML/JS で動くことを優先。
+- 依存は最小限。ブラウザで動くものは素の HTML/CSS/JS（クライアント側のフレームワーク・バンドラは入れない）。
+  ビルドは Eleventy のテンプレート展開だけ（共通レイアウトと sitemap のため）。
+- コンテンツページは**当面 10 ページ以下**、すべてオーナー確認後に公開（大量生成コンテンツ規約対策・2026-11-11 決定）。
+- 新しいページの URL は **`/name/` 形式**（Eleventy 既定・permalink を書かない）。既存の `/privacy.html` は URL を変えない。
+  ページを足したら `web/_data/nav.json` にリンクを足す（フッターのサイト内ナビ）。front matter の項目は `base.njk` 冒頭を参照
 - 1 回の変換 = 1 API コール。無駄な多段呼び出しをしない。
 - エラー時もユーザーには京都弁トーンのやわらかいメッセージを返す (世界観維持)。
 
 ## これからやること (詳細は SPEC.md)
 
-1. [x] **中継関数を Netlify Functions 形式へ移植**（`netlify/functions/convert.mjs`）＋ `netlify.toml`。単体テスト17件 pass
+1. [x] **中継関数を Netlify Functions 形式へ移植**（`netlify/functions/convert.mjs`）＋ `netlify.toml`。単体テストは `lib/` 配下（`npm test`）
 2. [ ] **Netlify サイト作成＋サブドメイン公開**（`ikezu.gatowostudio.com` を Custom domains に追加、`ANTHROPIC_API_KEY` を環境変数に登録）
-3. [x] **AdSense 手動ユニット設置**（同意後に `web/app.js` から `web/index.html` の `#ad-zone` へ読み込み・結果カードから離して配置）
-4. [x] **プライバシーポリシー ＋ Cookie 同意バナー**（`web/privacy.html`＋同意後に広告ロード）
+3. [x] **AdSense 手動ユニット設置**（`web/public/ads.js` が各ページの `.ad-zone[data-ad-unit]` へ差し込む）
+4. [x] **プライバシーポリシー ＋ Cookie 同意バナー**（`web/privacy.njk`。同意管理は Google 認定 CMP に委譲・自作バナーは撤去）
 5. [x] **OGP / SNS シェア対応**（`ikezu.gatowostudio.com` 用に差し替え済み）
 6. [ ] コンテンツ拡充（任意・運用中のポリシー対策）。使い方・いけず文化のコラム・例文ギャラリー等で実質を持たせる
       ※サブドメインは別審査こそ不要だが、薄いページは運用中のポリシー措置対象になり得る
 
 ### 公開前に必要な手動設定（コード側は実装済み・値の投入待ち）
-- `web/app.js` の `TURNSTILE_SITEKEY` ＋ Netlify env `TURNSTILE_SECRET`（bot 対策の本命・両方必須）
-- `web/app.js` の `ADSENSE_ENABLED=true` ＋ `ADSENSE_SLOT`（結果直下の手動ユニットID）。
-  AdSense 管理画面で**自動広告の Vignette（全画面）とアンカーを有効化**する
-- ✅ `web/ogp.png`（1200×630）生成済み（`web/ogp.svg` ／ `docs/ogp-template.html` から再生成可）
+- `web/public/app.js` の `TURNSTILE_SITEKEY` ＋ Netlify env `TURNSTILE_SECRET`（bot 対策の本命・両方必須）
+- `web/public/ads.js` の `ADSENSE_ENABLED=true` ＋ `ADSENSE_UNITS` の各 `slot`（手動ユニットID。空のユニットは出ない）。
+  自動広告は**有効化しない**（ルートドメイン単位でしか ON にできず本家を巻き込む・ADR-0003 追記）
+- ✅ `web/public/ogp.png`（1200×630）生成済み（`web/public/ogp.svg` ／ `docs/ogp-template.html` から再生成可）
 - Anthropic Console の月間 spend limit ＋ 80% アラート
 - AdSense「プライバシーとメッセージ」で Google 認定 CMP（GDPR メッセージ）を有効化（EEA 同意管理）
 
 ## 開発・デプロイ（Netlify）
 
-- ローカル起動: `npx netlify dev`（静的フロント＋Functions を一体で起動）
-- テスト: `node --test "netlify/functions/**/*.test.mjs"`（依存ゼロ・Node 組込み）
+- ローカル起動: `npm run dev`（= `netlify dev`。Eleventy の監視サーバー＋Functions を一体で起動）
+- ビルド: `npm run build`（Eleventy: `web/` → `dist/`。Netlify もこれを実行する）
+- テスト: `npm test`（Node 組込み `node:test`。関数の単体テスト＋ `tests/site.test.mjs` で生成サイトの不変条件を検証）
 - 環境変数: `ANTHROPIC_API_KEY` をローカルは `.dev.vars` ではなく Netlify 流儀の `.env` / `netlify env` に、
   本番は Netlify サイトの環境変数に登録（`.gitignore` 済み）
 - デプロイ: ikezu 用の Netlify サイトに GitHub 連携で push 自動デプロイ

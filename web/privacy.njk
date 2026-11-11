@@ -1,40 +1,12 @@
-<!doctype html>
-<html lang="ja">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>プライバシーポリシー｜いけず変換所</title>
-<meta name="description" content="いけず変換所のプライバシーポリシー（広告・Cookie・外部送信・入力データの取り扱い）。" />
-<link rel="canonical" href="https://ikezu.gatowostudio.com/privacy.html" />
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<meta name="theme-color" content="#16324f" />
-<!-- Google Analytics 4 — 基本タグ＋Consent Mode v2。実体は /ga.js（GA_ID の差し替えは ga.js の1箇所のみ）。
-     新規ページを足す時もこの1行を <head> に置けば計測される。 -->
-<script src="/ga.js"></script>
-<meta name="robots" content="all" />
-<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;700&family=Zen+Kaku+Gothic+New:wght@400;500&display=swap" rel="stylesheet" />
-<style>
-  :root{ --indigo:#16324f; --vermilion:#b7410e; --washi:#f3ece0; }
-  *{ box-sizing:border-box; }
-  body{ margin:0; font-family:'Zen Kaku Gothic New',sans-serif; color:#2a2620;
-        background:radial-gradient(circle at 20% 0%,#faf5ec 0%,var(--washi) 45%,#e9e0d0 100%);
-        min-height:100vh; padding:32px 16px; line-height:1.9; }
-  .frame{ width:100%; max-width:680px; margin:0 auto; background:rgba(255,253,248,.8);
-          border:1px solid rgba(22,50,79,.18); border-radius:6px; padding:32px 26px; }
-  h1{ font-family:'Shippori Mincho B1',serif; font-size:24px; color:var(--indigo); letter-spacing:2px; margin:0 0 6px; }
-  h2{ font-family:'Shippori Mincho B1',serif; font-size:17px; color:var(--indigo); margin:26px 0 6px;
-      border-left:4px solid var(--vermilion); padding-left:10px; }
-  p{ font-size:14.5px; margin:8px 0; }
-  a{ color:var(--vermilion); }
-  table{ width:100%; border-collapse:collapse; font-size:13px; margin:10px 0; }
-  th,td{ border:1px solid rgba(22,50,79,.25); padding:7px 9px; text-align:left; vertical-align:top; }
-  th{ background:rgba(22,50,79,.06); font-weight:600; }
-  .meta{ font-size:12.5px; color:#8a8170; }
-  .back{ display:inline-block; margin-top:24px; font-family:'Shippori Mincho B1',serif; }
-</style>
-</head>
-<body>
-  <main class="frame">
+---
+title: プライバシーポリシー
+description: いけず変換所のプライバシーポリシー（広告・Cookie・外部送信・入力データの取り扱い）。
+permalink: /privacy.html
+frameClass: prose
+---
+{% extends "base.njk" %}
+
+{% block main %}
     <h1>プライバシーポリシー</h1>
     <p class="meta">「いけず変換所」（以下「当サイト」）における個人情報・データの取り扱いについて定めます。</p>
 
@@ -77,8 +49,4 @@
     <h2>プライバシーポリシーの変更について</h2>
     <p>当サイトは、適用される日本の法令を遵守するとともに、本ポリシーの内容を適宜見直し、改善に努めます。最新のポリシーは常に本ページにて開示されます。</p>
     <p class="meta">最終更新日：2026-05-27</p>
-
-    <a class="back" href="/">← いけず変換所にもどる</a>
-  </main>
-</body>
-</html>
+{% endblock %}

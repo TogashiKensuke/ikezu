@@ -1,20 +1,20 @@
 # デプロイ手順書（Netlify / ikezu.gatowostudio.com）
 
 本家 gatowostudio.com とは**別サイト**として、同じ Netlify アカウントに作る。
-リポジトリ構成（publish=`web` / functions=`netlify/functions`）は `netlify.toml` に定義済み。
+リポジトリ構成（build=`npm run build` / publish=`dist` / functions=`netlify/functions`）は `netlify.toml` に定義済み。
 
 ## 0. 公開前チェックリスト（すべて満たすまで本番公開しない）
 
 - [ ] Netlify サイト作成・リポジトリ連携
 - [ ] 環境変数 `ANTHROPIC_API_KEY` を登録（**必須**）
 - [ ] AdSense「プライバシーとメッセージ」で **CMP（GDPR メッセージ）有効化**
-- [ ] AdSense **自動広告で Vignette（全画面）とアンカーをオン**
-- [ ] 広告ユニット作成 → `web/index.html` の `ADSENSE_SLOT` に設定し `ADSENSE_ENABLED=true`
-- [ ] **GA4**: ikezu 専用プロパティ＋ウェブデータストリームを作成 → 測定ID(G-…)を `web/ga.js` の `GA_ID`（1 箇所）に差し替え（未差し替えだと GA は起動しない＝UI 上は無症状なので要確認）
+- [ ] AdSense **自動広告はオンにしない**（ルートドメイン単位でしか設定できず本家を巻き込む・ADR-0003 追記）
+- [ ] 広告ユニット作成 → `web/public/ads.js` の `ADSENSE_UNITS` の `slot` に設定し `ADSENSE_ENABLED=true`
+- [ ] **GA4**: ikezu 専用プロパティ＋ウェブデータストリームを作成 → 測定ID(G-…)を `web/public/ga.js` の `GA_ID`（1 箇所）に差し替え（未差し替えだと GA は起動しない＝UI 上は無症状なので要確認）
 - [ ] GA4: 参照元除外リストに `gatowostudio.com` を追加（本家からの流入を自己参照にしない）
 - [ ] GA4: **CMP が gtag に consent を update する連携を確認**（EEA で同意後に計測されるかは CMP 側設定依存。Google 認定 CMP なら通常自動だが、§5-4・§7 で実機検証）
 - [ ] Cloudflare Turnstile 登録 → `TURNSTILE_SITEKEY`（フロント）＋ `TURNSTILE_SECRET`（Netlify env）
-- [ ] `web/ogp.png`（1200×630）を配置（`web/ogp.svg` / `docs/ogp-template.html` から生成）
+- [ ] `web/public/ogp.png`（1200×630）を配置（`web/public/ogp.svg` / `docs/ogp-template.html` から生成）
 - [ ] Anthropic Console で月間 spend limit ＋ 80% アラート
 - [ ] カスタムドメイン `ikezu.gatowostudio.com` 追加・SSL 発行
 
@@ -22,7 +22,19 @@
 
 - 推奨: GitHub にリポジトリを作成 → Netlify で「Add new site → Import an existing project」で連携（main プッシュ自動デプロイ）。
 - 手動でも可: プロジェクト直下で `npx netlify deploy`（初回 `npx netlify init`）。
-- ビルド設定は `netlify.toml` が持つ（build command なし / publish=`web` / functions=`netlify/functions`）。追加設定は不要。
+- ビルド設定は `netlify.toml` が持つ（build=`npm run build`（Eleventy）/ publish=`dist` / functions=`netlify/functions`）。追加設定は不要。
+  - `netlify.toml` の設定は管理画面の Build settings より優先される。ただし管理画面の **Base directory** は空（リポジトリ直下）にしておく。
+  - 環境変数に **`NODE_ENV=production` を設定しない**（devDependencies の Eleventy が入らず `eleventy: not found` でビルド失敗する）。
+  - Node は `netlify.toml` の `NODE_VERSION`（22）で固定。
+  - ビルドは `npm test && npm run build`。テストが落ちるとデプロイされず、直前のデプロイが公開されたまま。
+    テストは `tests/test-env.mjs` で本番の環境変数（`CONTEXT`・`TURNSTILE_SECRET`・`IKEZU_*`・Blobs の接続情報など）を消してから動く
+    （本番モードの厳格な判定でテストが落ちる・本番の日次カウンタを書き換える、を防ぐ）。
+  - 推奨: 環境変数 `ANTHROPIC_API_KEY`・`TURNSTILE_SECRET`・`IKEZU_*` の **Scopes を Functions のみ**にする（ビルドでは使わないため。秘密をビルド工程に渡さない）。
+  - 緊急時にテストの不具合でデプロイできない場合は、`netlify.toml` の `command` を一時的に `npm run build` に変えて push し、
+    テストを直したら元に戻す（`netlify.toml` は管理画面の設定より優先されるので、管理画面での上書きは効かない）。
+  - 公開ディレクトリやレイアウトを大きく変えるときは、ブランチを push して **Deploy Preview** で `/`・`/privacy.html`・存在しないパス（404）・
+    `/sitemap.xml`・`/robots.txt`・`/ogp.png`・変換（`/api/convert`）を確認してから main に入れる。
+  - ローカルの `npm run dev` は Eleventy をポート 8080 で起動する。8080 が使用中だと Eleventy は別ポートへ逃げ、netlify dev が待ち続けるので、8080 を空けてから起動する。
 
 ## 2. 環境変数（Site settings → Environment variables）
 
@@ -48,18 +60,18 @@
 ## 4. AdSense（管理画面）
 
 1. **プライバシーとメッセージ** → GDPR メッセージ（CMP）を作成・公開（EEA 同意管理）。
-2. **自動広告** → サイトを追加し、**Vignette（全画面）** と **アンカー** をオン。
-3. **広告 → 広告ユニット** で手動ディスプレイユニットを作成 → スロットIDを取得。
-   - `web/index.html` の `ADSENSE_SLOT` に貼り、`ADSENSE_ENABLED` を `true` に。
+2. **自動広告はオンにしない**（ルートドメイン単位でしか設定できず、本家 gatowostudio.com にも出てしまう・ADR-0003 追記）。
+3. **広告 → 広告ユニット** で手動ユニット（ディスプレイ／記事内／マルチプレックス）を **ikezu 専用に**作成 → スロットIDを取得。
+   - `web/public/ads.js` の `ADSENSE_UNITS` の該当ユニットの `slot` に貼り、`ADSENSE_ENABLED` を `true` に。
 4. ※ ads.txt は本家ルート `gatowostudio.com/ads.txt`（同一 pub ID）が継承するので追加不要。
 
 ## 5. Google Analytics（GA4）
 
-基本タグ＋Consent Mode v2 は `web/ga.js`（各ページの `<head>` で `<script src="/ga.js">` 読み込み）に実装済み。イベント計測（変換/コピー/シェア）は `web/app.js` の `trackEvent`。設定するのは測定IDとコンソール側のみ。
+基本タグ＋Consent Mode v2 は `web/public/ga.js`（各ページの `<head>` で `<script src="/ga.js">` 読み込み）に実装済み。イベント計測（変換/コピー/シェア）は `web/public/app.js` の `trackEvent`。設定するのは測定IDとコンソール側のみ。
 
 1. **専用プロパティを作成**: GA 管理画面 → 管理 → プロパティを作成（ikezu 用）→ ウェブデータストリームを追加（URL=`https://ikezu.gatowostudio.com`）→ 測定ID `G-XXXXXXXXXX` を取得。
    - 本家 gatowostudio.com（`G-TSGH0R4JHR`）とは**別プロパティ**にし、指標を混ぜない。
-2. **測定IDを差し替え**: `web/ga.js` の `var GA_ID = "G-XXXXXXXXXX"` を取得した実IDに（**1 箇所のみ**）。プレースホルダ（`G-XXXXXXXXXX`）のままなら GA は起動しない。
+2. **測定IDを差し替え**: `web/public/ga.js` の `var GA_ID = "G-XXXXXXXXXX"` を取得した実IDに（**1 箇所のみ**）。プレースホルダ（`G-XXXXXXXXXX`）のままなら GA は起動しない。
 3. **参照元除外**: GA4 管理 → データストリーム → タグ設定 → 「除外する参照のリスト」に `gatowostudio.com` を追加（同一ルートドメインの本家からの回遊が自己参照／別セッション扱いになるのを防ぐ）。
 4. **同意（Consent Mode v2）**: EEA/英国/スイスは `ga.js` の `gtag('consent','default',{... 'denied', region:[...] })` で同意取得まで抑制。それ以外（日本含む）は同意なしで計測。
    - ⚠️ **EEA で「同意後」に計測されるには、CMP が gtag に対し `consent update` を打つ必要がある**。これは AdSense「プライバシーとメッセージ」の Google 認定 CMP が gtag 連携（Consent Mode）に対応・有効化されている場合に自動で行われる。**連携が無い／OFF だと、EEA は同意してもGA計測がゼロになる**（区別: 「EEA で未同意なら計測されない」は正常／「EEA で同意しても計測されない」は連携未設定の異常）。公開前に §7 で実機検証する。
@@ -75,7 +87,7 @@
 ## 7. 公開後の動作確認
 
 - `https://ikezu.gatowostudio.com/` 表示、変換が動く（`/api/convert` が 200）。
-- 広告: Vignette（ページ遷移時）・アンカー・結果直下ユニットの表示。
+- 広告: `ADSENSE_UNITS` で slot を設定した手動ユニット（結果直下・記事内・末尾）の表示。
 - OGP: X / Facebook のカードバリデータで `ogp.png` が出るか。
 - Turnstile: secret 設定時、変換にトークン検証がかかるか。
 - GA4: リアルタイムレポートに自分のアクセスが出るか。変換すると `convert` イベント、コピー/シェアで `copy_ikezu`/`share` イベントが記録されるか（EEA 以外なら同意なしで即計測）。
@@ -83,5 +95,6 @@
 
 ## ロールバック
 
-- Netlify は Deploys からワンクリックで以前のデプロイへロールバック可能。
-- 緊急時は `ADSENSE_ENABLED=false` に戻す／環境変数を外す／サイトを Unpublish。
+- Netlify の Deploys から以前のデプロイを選んで「Publish deploy」で戻せる。
+  ⚠️ 戻した後は、その後の push が自動で本番に出るかを Deploys 画面の表示で確認する（自動公開が止まっている場合は手動で再開する）。
+- 緊急時は `web/public/ads.js` の `ADSENSE_ENABLED=false` に戻す／環境変数を外す／サイトを Unpublish。

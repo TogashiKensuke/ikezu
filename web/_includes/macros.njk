@@ -1,0 +1,14 @@
+{#-
+  ページ共通の部品。使い方: {% from "macros.njk" import example %}
+-#}
+
+{#- 本音 → いけず の例 1 件。
+    honne … 本音（「本音：」は付けない） / ikezu … いけず発言（「」は付けない）
+    tryLink … true なら「この本音を変換してみる」リンク（/?q= 付き・issue #11）を付ける -#}
+{% macro example(honne, ikezu, tryLink=false) -%}
+<div class="ex"><div class="honne">本音：{{ honne }}</div>
+        <div class="ikz">「{{ ikezu }}」</div>
+        {%- if tryLink %}
+        <a class="ex-try" href="/?q={{ honne | urlencode }}">この本音を変換してみる</a>
+        {%- endif %}</div>
+{%- endmacro %}

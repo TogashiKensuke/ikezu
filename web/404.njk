@@ -1,0 +1,16 @@
+---
+title: ページが見つかりまへん
+noindex: true
+permalink: /404.html
+eleventyExcludeFromCollections: true
+---
+{% extends "base.njk" %}
+{# Netlify は公開ディレクトリ直下の 404.html を、存在しないパスへの応答に自動で使う（ステータス 404）。
+   ⚠️ 中身の無いページなので広告は置かない（ads を付けない・AdSense 規約）。 #}
+
+{% block main %}
+    <div class="seal-row"><span class="seal">京</span><span class="kicker">404</span></div>
+    <h1>お探しのページ</h1>
+    <p class="subtitle">あらまぁ、ずいぶん遠くまで来はったんどすなぁ。<br />お探しのページは、ここにはおへんのどす。</p>
+    <a class="convert back-home" href="/">いけず変換所へ戻る</a>
+{% endblock %}

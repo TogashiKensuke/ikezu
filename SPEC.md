@@ -21,7 +21,7 @@ Claude Code でこの仕様を詰めながら開発する。`★要決定★` �
 
 | 層 | 採用 |
 |---|---|
-| フロント | 静的 HTML/CSS/JS 1 枚 (ビルド不要) |
+| フロント | 静的 HTML/CSS/JS（Eleventy でページ生成） |
 | API 中継 | Netlify Functions (`/api/convert`) |
 | LLM | Claude API `claude-haiku-4-5` |
 | ホスティング | Netlify（本家 gatowostudio.com と同一アカウント） |

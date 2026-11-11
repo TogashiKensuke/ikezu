@@ -1,4 +1,4 @@
-// 依存ゼロの単体テスト。実行: node --test "netlify/functions/**/*.test.mjs"
+// 依存ゼロの単体テスト。実行: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateInput } from "./validation.mjs";

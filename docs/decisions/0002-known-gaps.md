@@ -21,6 +21,7 @@ Netlify Function 移植（`netlify/functions/convert.mjs`）＋単体テスト�
   **sitekey ＋ secret の両設定で有効化**（片方だけだと正規ユーザーが弾かれるので注意）
 - ✅ **C**: AdSense 手動ユニット（同意後に `#ad-zone` へロード）・`web/privacy.html`・Cookie 同意バナー・
   OGP 差し替えを実装（`ADSENSE_SLOT` / `web/ogp.png` / Turnstile キーは公開前の手動投入が必要）
+  （2026-11-11 以降は `ADSENSE_UNITS` / `#ad-zone-*`。同意は CMP に委譲し自作バナーは撤去済み）
 - ✅ ミルストーン2レビュー反映: プライバシーポリシーに外部送信（Google Fonts/Cloudflare/Anthropic）・越境移転・
   運営者を追記、`window.open` の noopener、広告ロード失敗時の枠畳み＋「広告」ラベル区切り、OGP 寸法/alt、aria 属性を修正
 - 🔶 **コンテンツ拡充（TODO6）に着手**: いけず解説・「なぜ AI で変換するか」（独自価値）・変換例6件・FAQ・
@@ -39,7 +40,7 @@ Netlify Function 移植（`netlify/functions/convert.mjs`）＋単体テスト�
   更新。残コンソール作業＝プロパティ作成・`GA_ID` 差し替え（`ga.js` 1 箇所）・参照元除外（`gatowostudio.com`）・
   CMP の Consent Mode 連携確認。詳細 E-8。
 - 🔧 **公開前の値はダミーを投入済み**（2026-05-25 ユーザー指示）: `TURNSTILE_SITEKEY`=Cloudflare テスト用 sitekey、
-  `ADSENSE_SLOT`=`0000000000`、`ADSENSE_ENABLED`=`false`。**本番公開前に実値へ差し替え＋ENABLED=true**。
+  `ADSENSE_SLOT`=`0000000000`、`ADSENSE_ENABLED`=`false`。**本番公開前に実値へ差し替え＋ENABLED=true**。（公開時に実値投入済み。2026-11-11 以降は `web/public/ads.js` の `ADSENSE_UNITS`）
   機密（`ANTHROPIC_API_KEY`・Turnstile secret）は Netlify env／`.env` 側。**現状はまだ公開可能な状態ではない**。
 - ✅ 旧草案 `functions/api/convert.js` は削除済み（2026-05-26 ユーザー承認）。SYSTEM_PROMPT は `lib/anthropic.mjs` を唯一の正とし、CLAUDE.md は参照に切替。
 
@@ -49,7 +50,7 @@ Netlify Function 移植（`netlify/functions/convert.mjs`）＋単体テスト�
 3. ✅ レート制限／コスト天井を **Netlify Blobs ベースの IPごと＋全体日次キャップに置換済み**（下記「コストドレイン対策」参照）。`IKEZU_DAILY_CAP` は spend limit と整合する値（既定 250/日）にする。
 4. **AdSense「プライバシーとメッセージ」で Google 認定 CMP を有効化**（コンソール操作）。自作バナーは撤去済み。
    EEA/英国/スイスの同意取得を Google に委譲する（E-7 で採用決定）。
-5. ~~`ogp.png` の配置~~ ✅ 生成済み（`web/ogp.png`）。残: **`ADSENSE_ENABLED=true` ＋ `ADSENSE_SLOT` の設定**（未設定だと広告非表示）。
+5. ~~`ogp.png` の配置~~ ✅ 生成済み（`web/ogp.png`）。~~残: `ADSENSE_ENABLED=true` ＋ `ADSENSE_SLOT` の設定~~ ✅ 公開時に設定済み（2026-11-11 以降は `web/public/ads.js` の `ADSENSE_UNITS`）。
 
 ### コストドレイン対策（参謀2 セキュリティレビュー 2026-05-25 の結論）
 
@@ -135,7 +136,7 @@ reviewer + devil 一致の結論: **現状はコストドレインをほぼ防�
 - **Origin/Referer チェック。** 他サイトからの無断埋め込みで課金を食われるのを防ぐ。
 - **spend limit は最後の堤防であって防御ではない。** 80% 到達アラートを必ず設定。
 
-## C. フロント雛形を決定事項に合わせる（reviewer 指摘）
+## C. フロント雛形を決定事項に合わせる（reviewer 指摘） — ✅ 解決済み（現在は `web/index.njk`＋`web/_includes/base.njk`）
 
 - `web/index.html` L14-15 の AdSense コメントが**旧前提（自動広告・`ca-pub-XXXX`）**のまま。
   決定は「手動ユニット・`ca-pub-3511287061760981` 直挿し・結果カードから離す」。雛形を差し替える。

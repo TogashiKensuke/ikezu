@@ -1,5 +1,6 @@
-// Google Analytics 4（GA4）の基本タグ＋Consent Mode v2。各ページの <head> で同期読み込みする
-// （<script src="/ga.js"></script>）。⚠️ ここが GA_ID の唯一の置き場（二重管理を避ける＝CLAUDE.md 方針）。
+// 同意の既定値（Consent Mode v2）＋ Google Analytics 4（GA4）の基本タグ。base.njk が全ページの <head> で同期読み込みする。
+// ⚠️ consent default は GA だけでなく AdSense（ad_storage 等）にも効く。GA をやめる時も、この同意の既定値は残すこと。
+// ⚠️ ここが GA_ID の唯一の置き場（二重管理を避ける＝CLAUDE.md 方針）。
 //
 // EEA/英国/スイスは同意取得まで計測・Cookie を抑制（下記 region で default 'denied'）。それ以外の地域（日本含む）は
 // default 'granted'＝同意なしで計測する。EEA の同意後に計測へ切り替えるには、AdSense の Google 認定 CMP が
@@ -29,5 +30,6 @@ if (GA_ID !== "G-XXXXXXXXXX") {
   s.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_ID;
   document.head.appendChild(s);
   gtag("js", new Date());
+  // ?q=（本音のプリフィル）は base.njk が全ページ共通で、このファイルより前に URL から外している（GA に本音を送らないため）。
   gtag("config", GA_ID);
 }

@@ -6,7 +6,7 @@
 決定の経緯は `docs/decisions/0001-deployment-and-adsense.md` を参照。
 
 ## 構成
-- `web/{index.html,styles.css,app.js}` … 静的フロント (ビルド不要)
+- `web/` … 静的フロント。`*.njk` を Eleventy で `dist/` に生成（共通レイアウトは `web/_includes/base.njk`）。`web/public/` は素のまま公開
 - `netlify/functions/convert.mjs` ＋ `netlify/functions/lib/*` … Claude API 中継 (キー秘匿)
 - `CLAUDE.md` … Claude Code 用プロジェクトメモリ (最初に読む)
 - `SPEC.md` … 仕様書 (AdSense / サブドメイン要件)
@@ -14,18 +14,20 @@
 
 ## ローカル開発（Netlify）
 ```bash
-npx netlify dev           # 静的フロント＋Functions を一体で起動
+npm install
+npm run dev               # Eleventy の監視サーバー＋Functions を一体で起動（netlify dev）
+npm run build             # dist/ に静的サイトを生成
 ```
 環境変数 `ANTHROPIC_API_KEY` はローカルは `.env`（`.gitignore` 済み）、本番は Netlify サイトの環境変数に登録。
 
 ## テスト
-中継関数の純粋ロジックを依存ゼロ（Node 組込み `node:test`）で検証:
+中継関数の純粋ロジックと、生成サイトの不変条件（SEO・プライバシー・広告配置）を Node 組込み `node:test` で検証:
 ```bash
-node --test "netlify/functions/**/*.test.mjs"
+npm test
 ```
 
 ## 公開前チェック（必須ゲート）
-- [ ] Turnstile を有効化（`web/app.js` の `TURNSTILE_SITEKEY` ＋ Netlify 環境変数 `TURNSTILE_SECRET` の両方）
+- [ ] Turnstile を有効化（`web/public/app.js` の `TURNSTILE_SITEKEY` ＋ Netlify 環境変数 `TURNSTILE_SECRET` の両方）
 - [ ] Anthropic Console で月間 spend limit ＋ 80% 到達アラート
 - [ ] `ANTHROPIC_API_KEY` を Netlify 環境変数に登録（リポジトリには絶対に入れない）
 

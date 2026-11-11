@@ -1,0 +1,83 @@
+{#-
+  全ページ共通のレイアウト。ページは {% extends "base.njk" %} で継承し、front matter で次を指定する:
+    title         … ページ名。<title> は「title｜サイト名」に組み立てる
+    fullTitle     … <title> を丸ごと指定（トップ用。front matter からは site.name を参照できないので手書きになる）
+    description   … meta description（インデックス対象ページは必須・tests/site.test.mjs で検証）
+    ogDescription … SNS 向けの短い説明（省略時は description）
+    ogType        … 省略時 website（記事なら article）
+    noindex       … true なら検索除外（canonical / OGP も出さない）。sitemap にも載らない
+    ads           … true なら ads.js を読み込み、ページ内の <div class="ad-zone" data-ad-unit="キー"> に広告を差し込む
+                    （キーは ads.js の ADSENSE_UNITS。result はトップ専用。article / multiplex はどのページでも使える）
+    frameClass    … <main class="frame"> に足すクラス（読み物ページは prose）
+  ブロック: head（追加の head 要素）/ main（本文）/ footerNotes（フッターの注意書き）/ scripts（追加スクリプト）
+-#}
+{%- set pageTitle = fullTitle or (title + "｜" + site.name) -%}
+{%- set pageUrl = site.url + page.url -%}
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{{ pageTitle }}</title>
+{%- if description %}
+<meta name="description" content="{{ description }}" />
+{%- endif %}
+{%- if noindex %}
+<meta name="robots" content="noindex" />
+{%- else %}
+<link rel="canonical" href="{{ pageUrl }}" />
+{%- endif %}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<meta name="theme-color" content="#16324f" />
+<!-- ?q=（本音のプリフィル・issue #11）を、Google のスクリプト（GA・AdSense）が動く前に URL から外して退避する。
+     URL に本音が残ると page_view・サイト内検索（GA4 は既定で q を検索語として拾う）・広告リクエストに載るため。
+     どのページに q 付きで来ても漏らさないよう全ページ共通で、必ず ga.js より前に置く。値は app.js が読む。 -->
+<script>
+  (function () {
+    try {
+      var url = new URL(location.href);
+      if (!url.searchParams.has("q")) return;
+      window.IKEZU_PREFILL = url.searchParams.get("q"); // app.js への受け渡しはこの 1 本だけ
+      url.searchParams.delete("q"); // q 以外（utm_* 等）は残す
+      history.replaceState(null, "", url.href);
+    } catch (e) { /* URL API 非対応の古いブラウザはプリフィルなし */ }
+  })();
+</script>
+<!-- 同意の既定値（Consent Mode v2・広告にも効く）＋ GA4 基本タグ。実体は /ga.js -->
+<script src="/ga.js"></script>
+{%- if not noindex %}
+<!-- OGP / Twitter Card。OGP 画像（1200x630）は web/public/ogp.svg / docs/ogp-template.html から再生成。 -->
+<meta property="og:type" content="{{ ogType or 'website' }}" />
+<meta property="og:url" content="{{ pageUrl }}" />
+<meta property="og:title" content="{{ pageTitle }}" />
+<meta property="og:description" content="{{ ogDescription or description }}" />
+<meta property="og:image" content="{{ site.url }}{{ site.ogImage }}" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="{{ site.name }}" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="{{ pageTitle }}" />
+<meta name="twitter:description" content="{{ ogDescription or description }}" />
+{%- endif %}
+{% block head %}{% endblock %}
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;700&family=Zen+Kaku+Gothic+New:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="frame{% if frameClass %} {{ frameClass }}{% endif %}">
+{% block main %}{% endblock %}
+    <footer>
+      {% block footerNotes %}{% endblock %}
+      <nav class="site-nav" aria-label="サイト内リンク">
+        {%- for item in nav %}{% if item.url != page.url %}
+        <a class="footer-link" href="{{ item.url }}">{{ item.label }}</a>
+        {%- endif %}{% endfor %}
+      </nav>
+    </footer>
+  </main>
+{% block scripts %}{% endblock %}
+{%- if ads %}
+  <script src="/ads.js"></script>
+{%- endif %}
+</body>
+</html>

@@ -1,9 +1,19 @@
-# Netlify 設定 — いけず変換所（静的フロント＋Functions、ビルド不要）
+# Netlify 設定 — いけず変換所（Eleventy で静的ページを生成＋Functions）
 # 公開先: ikezu.gatowostudio.com（本家とは別サイト）
 
 [build]
-  publish = "web"          # 静的フロントの公開ディレクトリ
-  # ビルド不要のため command は無し
+  # テスト（生成サイトの不変条件を含む）が通らなければデプロイしない。失敗時は直前のデプロイが公開されたまま。
+  command = "npm test && npm run build"  # Eleventy: web/ → dist/（issue #12・ADR-0004）
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# ローカル: `npm run dev`（= netlify dev）が Eleventy の監視サーバーを起動し、Functions と一体で動かす
+[dev]
+  command = "npm run serve"
+  targetPort = 8080
+  framework = "#custom"
 
 [functions]
   directory = "netlify/functions"
@@ -12,7 +22,7 @@
   # convert.mjs の import グラフにも入らないのでバンドルにも含まれない）。
 
 # ルーティングは関数側の `export const config = { path: "/api/convert" }` で定義しているため
-# ここでの redirects は不要。ローカルは `npx netlify dev` で web/ と関数が一体起動する。
+# ここでの redirects は不要。
 
 # ── セキュリティヘッダ（issue #6）──────────────────────────────
 # 副作用が無く効果の明確なヘッダのみ適用する。

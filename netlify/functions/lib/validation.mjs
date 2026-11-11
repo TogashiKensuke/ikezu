@@ -1,6 +1,6 @@
 // lib/validation.mjs — 入力本文のバリデーション。
 
-export const MAX_INPUT_CHARS = 50; // フロント web/index.html の <textarea maxlength> と同期させること
+export const MAX_INPUT_CHARS = 50; // フロント web/index.njk の <textarea maxlength> と同期させること
 
 // 本音テキストの検証。成功 {ok:true, text}（trim 済み）/ 失敗 {ok:false, error}（京都弁メッセージ）。
 export function validateInput(text) {
