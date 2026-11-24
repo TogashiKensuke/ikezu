@@ -27,9 +27,16 @@
   - 環境変数に **`NODE_ENV=production` を設定しない**（devDependencies の Eleventy が入らず `eleventy: not found` でビルド失敗する）。
   - Node は `netlify.toml` の `NODE_VERSION`（22）で固定。
   - ビルドは `npm test && npm run build`。テストが落ちるとデプロイされず、直前のデプロイが公開されたまま。
-    テストは `tests/test-env.mjs` で本番の環境変数（`CONTEXT`・`TURNSTILE_SECRET`・`IKEZU_*`・Blobs の接続情報など）を消してから動く
+    テストは `tests/test-env.mjs` で本番の環境変数（`CONTEXT`・`ANTHROPIC_API_KEY`・`TURNSTILE_SECRET`・`IKEZU_*`・Blobs の接続情報など）を消してから動く
     （本番モードの厳格な判定でテストが落ちる・本番の日次カウンタを書き換える、を防ぐ）。
-  - 推奨: 環境変数 `ANTHROPIC_API_KEY`・`TURNSTILE_SECRET`・`IKEZU_*` の **Scopes を Functions のみ**にする（ビルドでは使わないため。秘密をビルド工程に渡さない）。
+  - 秘密の環境変数のスコープを Functions のみにするのは**見送り**（2026-11-24・issue #24）。Specific scopes は Netlify の有料プラン限定で、
+    無料プランでは `ANTHROPIC_API_KEY`・`TURNSTILE_SECRET` がビルドにも渡る。懸念は「ビルド中に動く第三者のコード（npm 依存）が秘密を読む」こと。
+    許容した理由:
+    - ビルドで動く依存は `package.json` の少数に限られ、lockfile で固定している
+    - テストは上記のとおり両変数を消してから動く
+    - 漏えいしても損失は Anthropic の spend limit で上限がある
+
+    有料プランへ移ったら、各環境変数の Scopes で Builds のチェックを外す。
   - 緊急時にテストの不具合でデプロイできない場合は、`netlify.toml` の `command` を一時的に `npm run build` に変えて push し、
     テストを直したら元に戻す（`netlify.toml` は管理画面の設定より優先されるので、管理画面での上書きは効かない）。
   - 公開ディレクトリやレイアウトを大きく変えるときは、ブランチを push して **Deploy Preview** で `/`・`/privacy.html`・存在しないパス（404）・

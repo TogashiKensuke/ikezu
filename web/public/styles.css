@@ -71,7 +71,7 @@ footer{ text-align:center; margin-top:22px; font-family:'Shippori Mincho B1',ser
 .footer-link{ color:#8a8170; text-decoration:underline; }
 footer .disclaimer{ margin:0 0 6px; line-height:1.8; } /* 全ページ共通の注意書き（site.disclaimer） */
 .site-nav{ display:flex; flex-wrap:wrap; justify-content:center; gap:4px 16px; margin-top:6px; }
-/* コンテンツ途中・末尾の広告枠（app.js が「広告」ラベル＋広告を差し込む。未設定なら空のまま） */
+/* コンテンツ途中・末尾の広告枠（ads.js が「広告」ラベル＋広告を差し込む） */
 .ad-zone{ margin-top:30px; }
 .ad-zone:empty{ margin-top:0; } /* スロット未設定・未挿入の枠は余白も出さない */
 /* 在庫が無く広告が出なかった枠は、「広告」ラベルと区切り線ごと畳む（AdSense が ins に data-ad-status を付ける） */

@@ -18,14 +18,14 @@ const ADSENSE_ENABLED = true; // false にすると全ページで広告を出�
 // キーの一覧は tests/site.test.mjs がこのファイルを文字列として読み、ページ側の data-ad-unit と突き合わせる。
 // ⚠️ そのため書式を保つこと：キーは 2 スペース字下げの `キー: {`、閉じの `};` は行頭。
 const ADSENSE_UNITS = {
-  // 変換結果の直下のディスプレイ（トップのみ）
+  // 変換結果の直下のディスプレイ（トップのみ・AdSense: ikezu-result）
   result: {
     slot: "2492157349",
     attrs: { "data-ad-format": "auto", "data-full-width-responsive": "true" },
   },
-  // 本文途中の記事内広告
+  // 本文途中の記事内広告（AdSense: ikezu-article）
   article: {
-    slot: "",
+    slot: "3972370643",
     attrs: { "data-ad-layout": "in-article", "data-ad-format": "fluid" },
     style: "text-align:center;",
   },
