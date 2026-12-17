@@ -115,6 +115,7 @@
 
 - ローカル起動: `npm run dev`（= `netlify dev`。Eleventy の監視サーバー＋Functions を一体で起動）
 - ビルド: `npm run build`（Eleventy: `web/` → `dist/`。Netlify もこれを実行する）
+- 作業結果ログ: `docs/RESULT.md`（issue ごとのやったこと・未確認事項・公開後に GA で見る指標。新しいものを上に追記）。判断は `docs/decisions/` の ADR に書く
 - テスト: `npm test`（Node 組込み `node:test`。関数の単体テスト＋ `tests/site.test.mjs` で生成サイトの不変条件を検証）
 - 環境変数: `ANTHROPIC_API_KEY` をローカルは `.dev.vars` ではなく Netlify 流儀の `.env` / `netlify env` に、
   本番は Netlify サイトの環境変数に登録（`.gitignore` 済み）

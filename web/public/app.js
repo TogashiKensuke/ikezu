@@ -133,9 +133,18 @@ $("share").onclick = () => {
   trackEvent("share");
 };
 
+// ── 回遊導線（例文集・一覧へのリンク）のクリック計測（issue #26）────────
+// index.njk の data-kaiyu の値 → GA4 のイベント名。置き場所（結果カード／変換の例）は区別しない。
+// ここに無い値のリンクは数えない（イベント名を増やすときはここに足す）。
+const KAIYU_EVENTS = { reibun: "kaiyu_reibun", jiten: "kaiyu_jiten" };
+document.querySelectorAll("[data-kaiyu]").forEach((a) => {
+  const name = KAIYU_EVENTS[a.dataset.kaiyu];
+  if (name) a.addEventListener("click", () => trackEvent(name));
+});
+
 // ── Google Analytics 4 — イベント計測 ───────────────────────────
 // 基本タグ（gtag.js）と Consent Mode v2 は web/public/ga.js（各ページの <head>）で読み込む。ここでは ikezu
-// 固有のイベント（変換/コピー/シェアの回数）だけを送る。測定ID 未設定時も gtag は定義済みで、イベントは
+// 固有のイベント（変換/コピー/シェア/回遊リンクの回数）だけを送る。測定ID 未設定時も gtag は定義済みで、イベントは
 // dataLayer に積まれるが送信側（gtag.js）が無いので破棄される（無害）。
 // ⚠️ 本音テキストは送らない（プライバシーポリシーの「保存しない・記録しない」と整合させる）。
 function trackEvent(name) {

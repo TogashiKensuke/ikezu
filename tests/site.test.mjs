@@ -33,6 +33,18 @@ const JSON_LD = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/;
 const decodeEntities = (s) =>
   s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
+// html が 1 個の <div> で始まり、その div の閉じタグで終わっているか（途中で深さ 0 に戻らない）
+function cardClosesAtEnd(html) {
+  const tags = [...html.matchAll(/<div[\s>]|<\/div>/g)];
+  let depth = 0;
+  for (const [i, m] of tags.entries()) {
+    depth += m[0].startsWith("</") ? -1 : 1;
+    if (depth === 0) return i === tags.length - 1 && /<\/div>\s*$/.test(html);
+  }
+  return false;
+}
+const kaiyuLink = (key, href) => new RegExp(`<a (?=[^>]*href="${href}")(?=[^>]*data-kaiyu="${key}")[^>]*>`);
+
 before(async () => {
   const eleventy = new Eleventy(root("web"), root("dist"), {
     configPath: root("eleventy.config.mjs"),
@@ -117,6 +129,34 @@ test("noindex のページ（404 など中身の無いページ）には広告�
   for (const p of htmlPages().filter((p) => isNoindex(p.content))) {
     assert.ok(!/ads\.js|adsbygoogle|pagead2|data-ad-unit/.test(p.content), p.url);
   }
+});
+
+// 回遊導線（issue #26）。結果カードの中に置き（.result の show に連動）、直下の広告枠との間には置かない（誤クリック分離）。
+// data-kaiyu の値は issue #26 で決めた reibun / jiten の 2 種類だけ（イベント名との対応は app.js の KAIYU_EVENTS）。
+test("トップの回遊リンクは結果カードの中と「変換の例」の後にあり、計測キーは reibun / jiten だけ", async () => {
+  const html = withoutComments(page("/").content);
+  const resultStart = html.indexOf('<div class="result" id="result"');
+  const resultAd = html.indexOf('<div class="ad-zone" data-ad-unit="result"');
+  assert.ok(resultStart > 0 && resultAd > resultStart);
+  const card = html.slice(resultStart, resultAd);
+  assert.ok(cardClosesAtEnd(card), "結果カードと広告枠の間に別の要素がある");
+  assert.match(card, /<\/nav>\s*<\/div>\s*$/, "回遊リンクが結果カードの末尾に無い");
+  const nav = card.slice(card.lastIndexOf('<nav class="next-links"'));
+  assert.match(nav, kaiyuLink("reibun", "/reibun/"));
+  assert.match(nav, kaiyuLink("jiten", "/jiten/"));
+  const exNote = html.indexOf('class="ex-note"');
+  const articleAd = html.indexOf('data-ad-unit="article"');
+  assert.ok(exNote > 0 && articleAd > exNote);
+  const afterExamples = html.slice(exNote, articleAd);
+  assert.match(afterExamples, kaiyuLink("reibun", "/reibun/"), "「変換の例」の後に例文集へのリンクが無い");
+  const keys = [...html.matchAll(/data-kaiyu="([^"]*)"/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(keys)].sort(), ["jiten", "reibun"]);
+  // app.js の対応表と食い違うと、そのリンクは黙って数えられなくなる
+  const appJs = await readFile(root("web/public/app.js"), "utf8");
+  const mapped = [...(appJs.match(/const KAIYU_EVENTS = \{([^}]*)\}/)?.[1] ?? "").matchAll(/(\w+):/g)].map((m) => m[1]).sort();
+  assert.deepEqual(mapped, ["jiten", "reibun"], "app.js の KAIYU_EVENTS と data-kaiyu の値が一致しない");
+  // 計測する app.js はトップだけが読み込む。他のページに付けても数えられないので付けない
+  for (const p of htmlPages().filter((p) => p.url !== "/")) assert.ok(!p.content.includes("data-kaiyu"), p.url);
 });
 
 test("記事ページは nav.json に related: true で登録されている（あわせて読みたいに出る）", async () => {

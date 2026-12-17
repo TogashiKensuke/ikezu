@@ -63,6 +63,11 @@ ads: true
         <button class="action" id="copy">コピー</button>
         <button class="action" id="share">Xでシェア</button>
       </div>
+      <!-- 回遊導線（issue #26）。配置の約束は tests/site.test.mjs、クリック計測は app.js の KAIYU_EVENTS -->
+      <nav class="next-links" aria-label="次に読む">
+        <a class="main" href="/reibun/" data-kaiyu="reibun">シーン別の例文集を見る</a>
+        <a class="sub" href="/jiten/" data-kaiyu="jiten">京都のいけず一覧</a>
+      </nav>
     </div>
 
     <!-- 結果直下の広告枠（結果カードのボタンから余白＋ラベル＋区切り線で分離） -->
@@ -90,6 +95,7 @@ ads: true
       {{ example(ex.honne, ex.ikezu) }}
       {%- endfor %}
       <p class="ex-note">※ 例はイメージどす。実際の変換結果は入力ごとに変わります。</p>
+      <p class="ex-more"><a href="/reibun/" data-kaiyu="reibun">シーン別の例文集を見る</a></p>
 
       <!-- 記事内広告（issue #16） -->
       <div class="ad-zone" data-ad-unit="article"></div>
