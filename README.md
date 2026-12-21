@@ -13,8 +13,9 @@
 - `docs/decisions/` … 設計判断の記録 (ADR)
 
 ## ローカル開発（Netlify）
+前提: Node.js 22 以上（`package.json` の `engines`）。`package-lock.json` どおりに依存を入れるには `npm ci`。
 ```bash
-npm install
+npm ci                    # 依存の再現インストール（初回）
 npm run dev               # Eleventy の監視サーバー＋Functions を一体で起動（netlify dev）
 npm run build             # dist/ に静的サイトを生成
 ```
