@@ -66,6 +66,8 @@ function showQuestion(index) {
     choices,
     feedback,
   );
+  stage.tabIndex = -1;
+  stage.focus({ preventScroll: true });
 }
 
 function showResult() {
@@ -171,8 +173,13 @@ async function shareCard(correct, total, title, status) {
     }
   }
   const a = el("a", { href: URL.createObjectURL(blob), download: "ikezu-quiz.png" });
+  document.body.append(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  // 即 revoke すると一部ブラウザでダウンロードが中断されるため遅らせる
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(a.href);
+  }, 1000);
   status.textContent = "画像を保存しました。お好きなSNSに貼ってシェアしておくれやす。";
 }
 
