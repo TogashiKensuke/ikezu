@@ -1,0 +1,35 @@
+---
+title: 京都弁の本音クイズ
+fullTitle: 京都弁の本音クイズ｜この一言の本音はどっち？8問で称号が決まる
+description: 場面つきの京都弁フレーズの“本音”を3択で当てる、8問の言葉遊びクイズです。正解数で称号がつき、結果カード画像をシェアできます。すべて当サイトの自作問題です。
+ogDescription: 場面つきの京都弁、本音はどれ？ 8問で称号が決まる言葉遊びクイズ。
+lead: 場面つきの京都弁フレーズが8つ。その一言に込められた“本音”を3択で当ててみておくれやす。結果は称号と、シェアできるカード画像になります。
+published: 2026-12-21
+updated: 2026-12-21
+---
+{% extends "article.njk" %}
+{#- 問題は隣の quiz.11tydata.json（すべて当サイトの自作）。出題・採点・結果カードは /quiz.js（ES モジュール）が描く。
+    狙い: 回遊とシェア（issue #32）。広告は付けない（ads を付けるかはオーナー確認・article.njk 参照） -#}
+
+{% block body %}
+      <p class="quiz-note">※ 京都弁の意味は、場面や話す人によって変わります。ここで出す答えは「そういう含みで語られることがある」という一例で、ネタとして楽しむためのものです。</p>
+
+      <div id="quiz" class="quiz" data-total="{{ questions.length }}">
+        <noscript><p>このクイズは JavaScript を使います。お手数ですが、JavaScript を有効にしてお試しください。</p></noscript>
+        <div class="quiz-start" id="quiz-start">
+          <p>全{{ questions.length }}問。ひとつずつ、場面と一言を読んで本音を選んでおくれやす。</p>
+          <button type="button" class="quiz-btn" id="quiz-begin">はじめる</button>
+        </div>
+        <div class="quiz-stage" id="quiz-stage" hidden></div>
+        <div class="quiz-result" id="quiz-result" hidden></div>
+      </div>
+      <script type="application/json" id="quiz-data">{{ questions | json | safe }}</script>
+
+      <h2>このクイズについて</h2>
+      <p>問題と解説は、いけず変換所がすべて自分たちで作りました。「京都の人はこう言う」と決めつけるものではなく、京都の言い回しにまつわるイメージをネタにした言葉遊びです。実際には、ふつうにほめているだけ、遠慮しているだけ、ということも多くあります。</p>
+      <p>言い回しの背景は<a href="/jiten/">京都のいけず一覧</a>、あるあるの言い換えは<a href="/reibun/">シーン別 いけず例文集</a>にまとめています。</p>
+{% endblock %}
+
+{% block scripts %}
+  <script type="module" src="/quiz.js"></script>
+{% endblock %}

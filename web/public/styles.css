@@ -110,3 +110,26 @@ footer .disclaimer{ margin:0 0 6px; line-height:1.8; } /* 全ページ共通の�
 .prose .article-disclaimer{ font-size:13px; color:#5b5345; background:rgba(183,65,14,.06); border-left:3px solid var(--vermilion);
                           padding:8px 12px; margin:12px 0 4px; }
 .prose .entry-honne{ font-family:'Shippori Mincho B1',serif; color:var(--vermilion); margin:0 0 4px; }
+
+/* 本音クイズ（/quiz/）。選択肢・ボタンはモバイルでも押しやすいよう 44px 以上 */
+.quiz{ margin:18px 0; }
+.quiz-note{ font-size:12.5px; color:#8a8170; line-height:1.8; }
+.quiz-btn{ display:block; width:100%; min-height:48px; margin:14px 0 0; padding:12px; background:var(--indigo);
+           color:var(--washi); border:none; border-radius:4px; font-family:'Shippori Mincho B1',serif; font-size:15px; cursor:pointer; }
+.quiz-btn-sub{ background:transparent; color:var(--indigo); border:1px solid var(--indigo); }
+.quiz-progress,.quiz-scene{ font-size:12.5px; color:#8a8170; margin:6px 0; }
+.quiz-phrase{ font-family:'Shippori Mincho B1',serif; font-size:20px; color:var(--indigo); line-height:1.7; margin:10px 0; }
+.quiz-ask{ font-size:13.5px; margin:10px 0 4px; }
+.quiz-choices{ display:grid; gap:10px; }
+.quiz-choice{ min-height:48px; padding:10px 14px; text-align:left; font-size:14px; line-height:1.6; color:#3a352c; cursor:pointer;
+              background:rgba(255,255,255,.6); border:1px solid rgba(22,50,79,.3); border-radius:5px; font-family:inherit; }
+.quiz-choice.is-answer{ border-color:#2f7d4f; background:rgba(47,125,79,.12); }
+.quiz-choice.is-miss{ border-color:var(--vermilion); background:rgba(183,65,14,.1); }
+.quiz-verdict{ font-family:'Shippori Mincho B1',serif; font-size:16px; color:var(--vermilion); margin:14px 0 4px; }
+.quiz-explain{ font-size:13.5px; line-height:1.9; margin:4px 0; }
+.quiz-score{ font-size:14px; margin:8px 0 0; }
+.quiz-title{ font-family:'Shippori Mincho B1',serif; font-size:26px; color:var(--indigo); margin:4px 0 8px; }
+.quiz-status{ font-size:12.5px; color:#3a352c; }
+.quiz-wrong{ list-style:none; padding:0; margin:8px 0; }
+.quiz-wrong li{ display:flex; flex-direction:column; margin:8px 0; font-size:13.5px; }
+.quiz-wrong a,.quiz-link{ display:inline-flex; align-items:center; min-height:44px; color:var(--vermilion); }
