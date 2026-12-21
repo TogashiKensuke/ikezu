@@ -31,6 +31,7 @@ jobs:
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }} # checkout無しでghが対象リポジトリを特定するため必須
       FORCE_FAIL: ${{ inputs.force_fail }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
@@ -45,7 +46,7 @@ jobs:
           )
           NOW=$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M JST')
           infra_fail=0
-          if ! gh label create auto-monitor --description "本番監視の自動起票" --color d93f0b --force >/dev/null 2>&1; then
+          if ! gh label create auto-monitor --description "本番監視の自動起票" --color d93f0b --force; then
             gh label list --json name --jq '.[].name' 2>/dev/null | grep -qx auto-monitor || { echo "::error::auto-monitor ラベルを作成できません"; exit 1; }
           fi
 
