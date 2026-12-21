@@ -75,8 +75,8 @@ jobs:
           fi
           if [ "$branch_count" -gt 0 ]; then
             echo "HAS_BRANCH=true" >> "$GITHUB_ENV"
-            gh auth setup-git
-            git fetch origin "$BRANCH" && git checkout "$BRANCH"
+            # fetchはトークン付きURLで行う（リモートURLに失効済みAppトークンが埋め込まれており、gh auth setup-gitでも優先されて認証失敗するため。2026-12-21 ensei再実行で確認）
+            git fetch "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH" && git checkout "$BRANCH"
           else
             echo "HAS_BRANCH=false" >> "$GITHUB_ENV"
           fi
