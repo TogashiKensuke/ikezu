@@ -1,0 +1,106 @@
+# 本番監視→Issue自動起票（経路Aの管理ループ）
+# - 毎日06:17 JSTに本番URLを確かめる（ステータス＋期待文言）
+# - 異常があれば指紋つきでIssueを起票。同じ指紋のOpen Issueがあれば証拠を追記
+# - 正常に戻ったら回復コメントを付け、2回連続正常で自動クローズ
+# - 修正の起動はここでは行わない。claude-implement ラベルが付いたときだけ実装が回る
+# - force_fail 入力は起票経路の動作確認用（指定した検査を失敗扱いにする）
+
+name: monitor
+
+on:
+  schedule:
+    - cron: "17 21 * * *" # 06:17 JST
+  workflow_dispatch:
+    inputs:
+      force_fail:
+        description: "動作確認用：失敗扱いにする検査名（空欄なら通常実行）"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      FORCE_FAIL: ${{ inputs.force_fail }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: 本番確認と起票・回復処理
+        run: |
+          set -u
+          # 検査定義: 名前|URL|期待ステータス|期待文言（省略可）
+          CHECKS=(
+            "top|https://ikezu.gatowostudio.com/|200|いけず変換所"
+            "reibun|https://ikezu.gatowostudio.com/reibun/|200|"
+            "convert-alive|https://ikezu.gatowostudio.com/api/convert|405|"
+          )
+          NOW=$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M JST')
+          gh label create auto-monitor --description "本番監視の自動起票" --color d93f0b --force >/dev/null 2>&1 || true
+
+          find_issue() {
+            gh issue list --state open --search "\"<!-- monitor:$1 -->\" in:body" --json number --jq '.[0].number // empty'
+          }
+
+          for line in "${CHECKS[@]}"; do
+            IFS='|' read -r name url expect marker <<< "$line"
+            ok=0; status=""; detail=""
+            if [ "$FORCE_FAIL" = "$name" ]; then
+              status="forced"; detail="動作確認のため失敗扱い（force_fail）"
+            else
+              for attempt in 1 2 3; do
+                body_file=$(mktemp)
+                status=$(curl -sS -o "$body_file" -w '%{http_code}' --max-time 20 "$url" 2>/tmp/curl_err || echo "000")
+                if [ "$status" = "$expect" ]; then
+                  if [ -z "$marker" ] || grep -q "$marker" "$body_file"; then ok=1; break; fi
+                  detail="期待文言「$marker」が本文に無い"
+                else
+                  detail="期待ステータス $expect に対し $status"
+                fi
+                sleep 10
+              done
+            fi
+            issue=$(find_issue "$name")
+            if [ "$ok" = "1" ]; then
+              echo "OK: $name ($url -> $status)"
+              if [ -n "$issue" ]; then
+                # 直近の失敗コメント以降の回復コメント数を数える
+                rec=$(gh issue view "$issue" --json comments --jq '
+                  (.comments | map(.body)) as $b
+                  | ([range(0; $b|length) | select($b[.] | contains("<!-- failure -->"))] | last // -1) as $lastfail
+                  | [$b[($lastfail+1):][] | select(contains("<!-- recovery -->"))] | length')
+                rec=$((rec + 1))
+                if [ "$rec" -ge 2 ]; then
+                  gh issue comment "$issue" --body "回復を確認しました（2回連続正常、$NOW）。自動クローズします。実行: $RUN_URL
+
+<!-- recovery -->"
+                  gh issue close "$issue" --reason completed
+                  echo "CLOSED: #$issue ($name)"
+                else
+                  gh issue comment "$issue" --body "回復を確認しました（1回目、$NOW）。次回も正常なら自動クローズします。実行: $RUN_URL
+
+<!-- recovery -->"
+                  echo "RECOVERY 1/2: #$issue ($name)"
+                fi
+              fi
+            else
+              echo "NG: $name ($url -> $status) $detail"
+              body=$(printf '本番監視で異常を検知しました。\n\n- 検査: %s\n- 対象: %s\n- 結果: %s（%s）\n- 検知: %s\n- 実行: %s\n\n修正は、富樫さんがこのIssueに claude-implement ラベルを付けたときに自動で始まります（Muse経由でも可）。正常に戻れば監視が2回連続正常で自動クローズします。\n\n<!-- monitor:%s -->\n<!-- failure -->' "$name" "$url" "$status" "$detail" "$NOW" "$RUN_URL" "$name")
+              if [ -n "$issue" ]; then
+                gh issue comment "$issue" --body "$body"
+                echo "UPDATED: #$issue ($name)"
+              else
+                gh issue create --title "[monitor] 本番異常: $name" --body "$body" --label auto-monitor
+                echo "CREATED: $name"
+              fi
+            fi
+          done
+          echo "monitor done"
