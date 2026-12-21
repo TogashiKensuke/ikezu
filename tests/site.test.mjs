@@ -70,6 +70,13 @@ test("娯楽・ジョークのサイトである旨の注意書きが、全ペ�
   for (const p of contentPages()) assert.ok(shown(p.content, "article-disclaimer"), p.url);
 });
 
+test("フッターに本家（publisherUrl）へのリンクが全ページに出る", () => {
+  assert.ok(site.publisherUrl, "site.json の publisherUrl が空");
+  for (const p of htmlPages()) {
+    assert.ok(p.content.includes(`href="${site.publisherUrl}"`), p.url);
+  }
+});
+
 test("インデックス対象のページは description を持ち、canonical と og:url が正しい URL を指す", () => {
   for (const p of htmlPages()) {
     const html = p.content;

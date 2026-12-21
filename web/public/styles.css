@@ -77,6 +77,7 @@ footer{ text-align:center; margin-top:22px; font-family:'Shippori Mincho B1',ser
 /* 404 ページの「戻る」リンク。.convert のボタン見た目にリンク用の調整を足す */
 .convert.back-home{ display:block; text-align:center; text-decoration:none; }
 .footer-link{ color:#8a8170; text-decoration:underline; }
+footer .publisher{ margin:6px 0 0; }
 footer .disclaimer{ margin:0 0 6px; line-height:1.8; } /* 全ページ共通の注意書き（site.disclaimer） */
 .site-nav{ display:flex; flex-wrap:wrap; justify-content:center; gap:4px 16px; margin-top:6px; }
 /* コンテンツ途中・末尾の広告枠（ads.js が「広告」ラベル＋広告を差し込む） */
