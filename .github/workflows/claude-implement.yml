@@ -56,12 +56,17 @@ jobs:
             - 実装したら機械ゲート（`npm test` と `npm run build`）を実行する。ゲートを通すためのテスト期待値変更・テスト削除・スキップ・判定緩和は禁止。テスト自体が間違っている疑いがあれば直さず、Issue に理由をコメントして止める。
             - 同じゲート失敗で3回直らなければ止めて、Issue に「何で止まったか・何が決まれば進めるか」をコメントする。
             - Issue の前提が未完了、外部条件待ち、または既に完了基準を満たしている場合は実装に入らず、その旨を Issue にコメントして止める。
-            - ゲートが緑になったら、必ず次の順で実行する: `git checkout -b claude/issue-${{ github.event.issue.number }}` → 変更を `git add` して `git commit` → `git push -u origin claude/issue-${{ github.event.issue.number }}`。
+            - ゲートが緑になったら、必ず次の順で実行する: `git checkout -b claude/issue-${{ github.event.issue.number }}` → 変更を `git add` して `git commit` → `git push -u origin claude/issue-${{ github.event.issue.number }}`。リモートに同名ブランチが既にある場合（前回実行の残り）は、`git fetch origin` してそのブランチをチェックアウトし、実装済みかどうかを確認する。実装済みでゲートが緑なら、新しいコミットを作らずそのまま終了してよい（後続ステップが引き継ぐ）。
             - ブランチpushもIssueコメントも作らずに終了することは禁止。どちらか一方は必ず残すこと。
 
       - name: Step1の成果物を確認する
         run: |
-          branch_count=$(git ls-remote --heads origin "$BRANCH" | wc -l)
+          # git ls-remote は使わない（claude-code-actionの後処理でgit認証が失効し、Privateリポジトリで誤判定するため。2026-12-21 ensei初回実行で確認）。存在確認はAPIで行う
+          if gh api "repos/${GITHUB_REPOSITORY}/branches/${BRANCH}" --silent 2>/dev/null; then
+            branch_count=1
+          else
+            branch_count=0
+          fi
           stop_count=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments?since=${RUN_START}" --jq '[.[] | select(.body | contains("空の成功") | not)] | length')
           if [ "$branch_count" -eq 0 ] && [ "$stop_count" -eq 0 ]; then
             gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "Step1（実装）が成果物（ブランチpush・停止理由コメント）なしで終わりました（空の成功）。実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
@@ -70,6 +75,7 @@ jobs:
           fi
           if [ "$branch_count" -gt 0 ]; then
             echo "HAS_BRANCH=true" >> "$GITHUB_ENV"
+            gh auth setup-git
             git fetch origin "$BRANCH" && git checkout "$BRANCH"
           else
             echo "HAS_BRANCH=false" >> "$GITHUB_ENV"
