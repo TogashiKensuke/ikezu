@@ -121,3 +121,11 @@
   本番は Netlify サイトの環境変数に登録（`.gitignore` 済み）
 - デプロイ: ikezu 用の Netlify サイトに GitHub 連携で push 自動デプロイ
 - 公開ドメイン: Netlify の Custom domains で `ikezu.gatowostudio.com` を追加（SSL 自動発行）
+
+## GitHub Actions実行時の調整（開発自動化・経路A、2026-12-21追加）
+
+- Actions上ではブランチへのpushとPR作成が許可される。mainへのマージは人間の承認のみ
+- 最終報告はPR本文に書く（やったこと・ゲート結果・未確認事項）
+- 機械ゲートは `npm test` と `npm run build`。ゲートを通すためのテスト期待値変更・スキップ・判定線緩和は禁止
+- 同じゲート失敗で3回直らなければ止めてIssueに報告する。仕様の曖昧点も実装せず止めて質問を残す
+- 参謀システムのagentsは `.claude/agents/`（reviewer・craftsman・devil）

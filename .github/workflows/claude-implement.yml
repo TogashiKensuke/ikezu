@@ -1,0 +1,49 @@
+# ikezu スモークテスト用 claude-implement（2026-12-21）
+# 起動はリポジトリ所有者が claude-implement ラベルを付けたときだけ（actor で絞る）。
+# 公式Actionはブランチ＋PRを作る。main直push防止はブランチ保護（PR必須＋承認＋gate必須）で担保する。
+# ikezu には docs/SPEC.md / docs/INSTRUCTIONS.md が無いため、指示は CLAUDE.md と Issue 本文を正とする。
+
+name: claude-implement
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+  actions: read
+
+concurrency:
+  group: claude-implement-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  implement:
+    if: github.event.label.name == 'claude-implement' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Implement with Claude Code
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          label_trigger: "claude-implement"
+          claude_args: "--max-turns 30"
+          prompt: |
+            CLAUDE.md とこの Issue の本文・コメントを読んで、Issue の範囲だけを実装してください。
+            docs/SPEC.md や docs/INSTRUCTIONS.md はこのリポジトリにはありません。探さないでください。
+
+            進め方:
+            - 変更は Issue に書かれた範囲だけに限る。変換ロジック、URL、広告、GA設定、既存ページの文言には触れない。
+            - push前に `npm test` と `npm run build` を実行し、結果をPR本文に要約する。
+            - ゲートを通すためのテスト期待値変更・テスト削除・スキップ・判定緩和は禁止。テスト自体が間違っている疑いがあれば直さず、PRを作らず Issue に理由をコメントして止める。
+            - 同じ失敗で3回直らなければ止めて、Issue に「何で止まったか・何が決まれば進めるか」をコメントする。
+            - Issue の前提が未完了、または外部条件待ちの場合は実装に入らず、その旨をコメントして止める。
+            - 既に完了基準を満たしている場合は、重複する説明や節を増やさず、その旨を Issue にコメントして止める。

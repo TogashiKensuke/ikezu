@@ -1,0 +1,35 @@
+# 機械ゲート（開発自動化・経路A試行、2026-12-21導入）
+# ikezu の既存スクリプトだけを回す：npm test（node:test）＋ npm run build（Eleventy）
+name: gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: test
+        run: npm test
+
+      - name: build
+        run: npm run build
