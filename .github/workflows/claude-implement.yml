@@ -1,7 +1,7 @@
-# ikezu 開発自動化（経路A）claude-implement（2026-12-21、空の成功対策で改訂）
+# ikezu 開発自動化（経路A）claude-implement 3ステップ分離版（2026-12-21）
 # 起動はリポジトリ所有者が claude-implement ラベルを付けたときだけ（actor で絞る）。
-# prompt指定時はAgentモードになり、Actionはブランチ・PR・コメントを自動作成しない。
-# 成果物はClaude自身が git/gh を実行して初めて生まれるため、promptで明示し、後段ガードで検証する。
+# 構成: Step1 実装+ゲート+ブランチpush → Step2 参謀レビュー（順次実行、サブエージェント禁止）→ Step3 修正+再レビュー+PR作成。
+# ヘッドレス実行ではバックグラウンドのサブエージェント完了通知が届かないため、参謀は専用ステップで順に回す。
 # ikezu には docs/SPEC.md / docs/INSTRUCTIONS.md が無いため、指示は CLAUDE.md と Issue 本文を正とする。
 
 name: claude-implement
@@ -21,54 +21,120 @@ concurrency:
   group: claude-implement-${{ github.event.issue.number }}
   cancel-in-progress: false
 
+env:
+  ISSUE_NUMBER: ${{ github.event.issue.number }}
+  BRANCH: claude/issue-${{ github.event.issue.number }}
+
 jobs:
   implement:
     if: github.event.label.name == 'claude-implement' && github.actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Implement with Claude Code
+      - name: 実行開始時刻を記録する
+        run: echo "RUN_START=$(date -u +%FT%TZ)" >> "$GITHUB_ENV"
+
+      - name: Step1 実装とゲート
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           label_trigger: "claude-implement"
           show_full_output: true
-          claude_args: "--max-turns 60"
+          claude_args: "--max-turns 40"
           prompt: |
             CLAUDE.md とこの Issue の本文・コメントを読んで、Issue の範囲だけを実装してください。
             docs/SPEC.md や docs/INSTRUCTIONS.md はこのリポジトリにはありません。探さないでください。
 
+            このステップの仕事は「実装→機械ゲート→ブランチへcommit/push」までです。参謀レビューとPR作成は後続ステップが行うので、ここでは行わないでください。サブエージェント（Agentツール）は使わないでください。
+
             進め方:
             - 変更は Issue に書かれた範囲だけに限る。変換ロジック、URL、広告、GA設定、既存ページの文言には触れない。
-            - 実装したら、push前に機械ゲート（`npm test` と `npm run build`）を実行する。ゲートが赤い状態で参謀レビューを回さない。
-            - ゲートを通すためのテスト期待値変更・テスト削除・スキップ・判定緩和は禁止。テスト自体が間違っている疑いがあれば直さず、PRを作らず Issue に理由をコメントして止める。
-            - ゲートが緑になったら、CLAUDE.md「参謀システム」節の起動トリガ（diffの客観属性で決める）に従い、起動する参謀を並列で実行する。[CRITICAL]/[MAJOR]/[FUNDAMENTAL] がゼロになるまで最大3イテレーションまで直して再実行する。省略する場合はPR本文に省略理由を1行書く。
-            - 参謀が3イテレーションで収束しない場合、または devil の [FUNDAMENTAL] が方針の再考を求める場合は、PRを作らず Issue に「何で止まったか・何が決まれば進めるか」をコメントして止める。
+            - 実装したら機械ゲート（`npm test` と `npm run build`）を実行する。ゲートを通すためのテスト期待値変更・テスト削除・スキップ・判定緩和は禁止。テスト自体が間違っている疑いがあれば直さず、Issue に理由をコメントして止める。
             - 同じゲート失敗で3回直らなければ止めて、Issue に「何で止まったか・何が決まれば進めるか」をコメントする。
-            - Issue の前提が未完了、または外部条件待ちの場合は実装に入らず、その旨をコメントして止める。
-            - 既に完了基準を満たしている場合は、重複する説明や節を増やさず、その旨を Issue にコメントして止める。
+            - Issue の前提が未完了、外部条件待ち、または既に完了基準を満たしている場合は実装に入らず、その旨を Issue にコメントして止める。
+            - ゲートが緑になったら、必ず次の順で実行する: `git checkout -b claude/issue-${{ github.event.issue.number }}` → 変更を `git add` して `git commit` → `git push -u origin claude/issue-${{ github.event.issue.number }}`。
+            - ブランチpushもIssueコメントも作らずに終了することは禁止。どちらか一方は必ず残すこと。
 
-            成果物の作成（必須。この実行はAgentモードのため、ブランチ・PR・コメントは自動作成されません。自分でコマンドを実行してください）:
-            - 実装が完了したら、必ず次の順で実行する: `git checkout -b claude/issue-<Issue番号>-<短い名前>` → 変更を `git add` して `git commit` → `git push -u origin <ブランチ名>` → `gh pr create` でPRを作成する。PR本文には CLAUDE.md の必須欄（やったこと・参謀レビュー記録・ゲート結果・未確認事項）を必ず書き、冒頭に `Closes #<Issue番号>` を入れる。参謀の記録が無いPRは未完成とみなす。
-            - 止める判断をした場合は、必ず `gh issue comment <Issue番号>` で「何で止まったか・何が決まれば進めるか」を投稿してから終了する。
+      - name: Step1の成果物を確認する
+        run: |
+          branch_count=$(git ls-remote --heads origin "$BRANCH" | wc -l)
+          stop_count=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments?since=${RUN_START}" --jq '[.[] | select(.body | contains("空の成功") | not)] | length')
+          if [ "$branch_count" -eq 0 ] && [ "$stop_count" -eq 0 ]; then
+            gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "Step1（実装）が成果物（ブランチpush・停止理由コメント）なしで終わりました（空の成功）。実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "Step1の成果物が無いため失敗として扱います"
+            exit 1
+          fi
+          if [ "$branch_count" -gt 0 ]; then
+            echo "HAS_BRANCH=true" >> "$GITHUB_ENV"
+            git fetch origin "$BRANCH" && git checkout "$BRANCH"
+          else
+            echo "HAS_BRANCH=false" >> "$GITHUB_ENV"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Step2 参謀レビュー
+        if: env.HAS_BRANCH == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          show_full_output: true
+          claude_args: "--max-turns 30"
+          prompt: |
+            あなたは参謀レビューの担当です。現在のブランチ（claude/issue-${{ github.event.issue.number }}）の変更をレビューしてください。
+
+            手順:
+            - `git diff origin/main...HEAD` で変更全体を確認する。
+            - CLAUDE.md「参謀システム」節の起動トリガ（diffの客観属性で決める）に従い、起動する参謀を判定する。判定の根拠を1行で記録する。
+            - 起動する参謀ごとに、`.claude/agents/` の定義ファイル（reviewer.md / craftsman.md / devil.md）を読み、その役割・観点・重要度ラベルで順にレビューする。サブエージェント（Agentツール）は使わず、あなた自身が各役割を順に実行すること。「通知を待つ」と述べてターンを終えることは禁止。
+            - ドキュメントのみ等の省略条件に当てはまる場合は、レビューを行わず省略理由を記録する。
+            - 結果をワークスペース直下の `review-findings.md` に次の形式で書く（commitはしない）:
+              ## 起動トリガ判定
+              （根拠1行）
+              ## reviewer
+              [CRITICAL] n件 / [MAJOR] n件 / [MINOR] n件
+              - 指摘（対象ファイル・内容・重要度）
+              ## craftsman
+              （同上）
+              ## devil
+              [FUNDAMENTAL] n件 / [STRUCTURAL] n件 / [OBSERVATIONAL] n件
+              - 指摘（対象・内容・重要度）
+              （未起動の参謀は「トリガ外のため未起動」と書く。全省略の場合は「参謀レビュー省略：理由」を書く）
+            - コードの修正はこのステップでは行わない。レビュー結果の記録だけが仕事。
+
+      - name: Step3 修正とPR作成
+        if: env.HAS_BRANCH == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          show_full_output: true
+          claude_args: "--max-turns 60"
+          prompt: |
+            あなたは修正とPR作成の担当です。現在のブランチ（claude/issue-${{ github.event.issue.number }}）で作業してください。
+
+            手順:
+            - ワークスペース直下の `review-findings.md` を読む。参謀レビューが省略されている場合は、その理由をPR本文に書く前提でPR作成へ進む。
+            - [CRITICAL] / [MAJOR] / [FUNDAMENTAL] の指摘を直す。[STRUCTURAL] はコストと効果を天秤にかけ合理的なら直す。[MINOR] / [OBSERVATIONAL] は直すか、残す理由を記録する。
+            - devil の [FUNDAMENTAL] が方針そのものの再考を求める場合は、PRを作らず Issue に「何で止まったか・何が決まれば進めるか」をコメントして止める。
+            - 修正したら機械ゲート（`npm test` と `npm run build`）を実行する。ゲートを通すためのテスト期待値変更・削除・スキップ・判定緩和は禁止。
+            - ゲートが緑になったら、直した箇所について起動した参謀の観点で再レビューする（`.claude/agents/` の定義を読み、あなた自身が順に実行する。サブエージェントは使わない）。[CRITICAL] / [MAJOR] / [FUNDAMENTAL] が残れば修正と再レビューを繰り返す。往復は最大3回。3回で収束しなければPRを作らず Issue に「何で止まったか・何が決まれば進めるか」をコメントして止める。
+            - 収束したら `git add` して `git commit` し、`git push` する。次に `gh pr create` でPRを作成する。PR本文には CLAUDE.md の必須欄（やったこと・参謀レビュー記録・ゲート結果・未確認事項）を必ず書き、冒頭に `Closes #${{ github.event.issue.number }}` を入れる。参謀レビュー記録には起動トリガ判定の根拠、参謀ごとの指摘件数・直したもの・残した理由、往復回数を書く。
             - PRもIssueコメントも作らずに終了することは禁止。どちらか一方は必ず残すこと。
 
-      - name: 空の成功を検知する
+      - name: 最終成果物を確認する（空の成功ガード）
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           pr_count=$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --search "in:body #${ISSUE_NUMBER}" --json number --jq 'length')
-          branch_count=$(git ls-remote --heads origin "claude/issue-${ISSUE_NUMBER}-*" | wc -l)
-          comment_count=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments" --jq 'length')
-          if [ "$pr_count" -eq 0 ] && [ "$branch_count" -eq 0 ] && [ "$comment_count" -eq 0 ]; then
-            gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "自動実行は成功で終わりましたが、PR・ブランチ・停止理由コメントのいずれも作られていません（空の成功）。実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-            echo "成果物が無いため失敗として扱います"
+          stop_count=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments?since=${RUN_START}" --jq '[.[] | select(.body | contains("空の成功") | not)] | length')
+          if [ "$pr_count" -eq 0 ] && [ "$stop_count" -eq 0 ]; then
+            gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "自動実行が終わりましたが、PR・停止理由コメントのいずれも作られていません（空の成功）。実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "最終成果物が無いため失敗として扱います"
             exit 1
           fi
-          echo "成果物を確認: PR=${pr_count} branch=${branch_count} comments=${comment_count}"
+          echo "最終成果物を確認: PR=${pr_count} stop_comments=${stop_count}"
