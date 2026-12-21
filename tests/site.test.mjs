@@ -252,3 +252,15 @@ test("ページが参照するローカルのファイルはすべて公開さ�
   }
   await assert.doesNotReject(access(root(`web/public${site.ogImage}`)), "OGP 画像が公開されない");
 });
+
+test("本音クイズのページ: 注記・データ・計測イベントがそろい、広告は付けない", async () => {
+  const html = page("/quiz/").content;
+  assert.ok(html.includes("場面や話す人によって変わります"), "問題ページに「場面で意味が変わる」注記が無い");
+  assert.ok(html.includes("ネタとして楽しむ"), "問題ページに「ネタ」注記が無い");
+  const data = JSON.parse(attr(html, /<script type="application\/json" id="quiz-data">([\s\S]*?)<\/script>/));
+  assert.equal(data.length, 8);
+  assert.ok(!html.includes("ad-zone") && !html.includes("/ads.js"), "クイズには広告を出さない");
+  const js = await readFile(root("web/public/quiz.js"), "utf8");
+  for (const name of ["quiz_start", "quiz_answer", "quiz_result", "quiz_share"]) assert.ok(js.includes(`"${name}"`), name);
+  assert.ok(js.includes("場面や話す人で変わります") && js.includes("ネタとして楽しむ"), "結果画面の注記が無い");
+});
