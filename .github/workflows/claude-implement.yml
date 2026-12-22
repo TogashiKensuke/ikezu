@@ -128,7 +128,7 @@ jobs:
             - devil の [FUNDAMENTAL] が方針そのものの再考を求める場合は、PRを作らず Issue に「何で止まったか・何が決まれば進めるか」をコメントして止める。
             - 修正したら機械ゲート（`npm test` と `npm run build`）を実行する。ゲートを通すためのテスト期待値変更・削除・スキップ・判定緩和は禁止。
             - ゲートが緑になったら、直した箇所について起動した参謀の観点で再レビューする（`.claude/agents/` の定義を読み、あなた自身が順に実行する。サブエージェントは使わない）。[CRITICAL] / [MAJOR] / [FUNDAMENTAL] が残れば修正と再レビューを繰り返す。往復は最大3回。3回で収束しなければPRを作らず Issue に「何で止まったか・何が決まれば進めるか」をコメントして止める。
-            - 収束したら `git add` して `git commit` し、`git push` する。次に `gh pr create` でPRを作成する。PR本文には CLAUDE.md の必須欄（やったこと・参謀レビュー記録・ゲート結果・未確認事項）を必ず書き、冒頭に `Closes #${{ github.event.issue.number }}` を入れる。参謀レビュー記録には起動トリガ判定の根拠、参謀ごとの指摘件数・直したもの・残した理由、往復回数を書く。
+            - 収束したら `git add` して `git commit` し、`git push` する。次に `gh pr create --reviewer TogashiKensuke --assignee TogashiKensuke` でPRを作成する（オーナーをレビュアー・担当者に指定し、PR Inboxに届くようにする）。PR本文には CLAUDE.md の必須欄（やったこと・参謀レビュー記録・ゲート結果・未確認事項）を必ず書き、冒頭に `Closes #${{ github.event.issue.number }}` を入れる。参謀レビュー記録には起動トリガ判定の根拠、参謀ごとの指摘件数・直したもの・残した理由、往復回数を書く。
             - PRもIssueコメントも作らずに終了することは禁止。どちらか一方は必ず残すこと。
 
       - name: 最終成果物を確認する（空の成功ガード）
