@@ -136,7 +136,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          pr_count=$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --search "in:body #${ISSUE_NUMBER}" --json number --jq 'length')
+          # PR検索インデックスは作成直後に間に合わないため、ブランチ名で直接引く（2026-12-21 ikezu #32 で誤判定を確認）
+          pr_count=$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --head "claude/issue-${ISSUE_NUMBER}" --json number --jq 'length')
           stop_count=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments?since=${RUN_START}" --jq '[.[] | select(.body | contains("空の成功") | not)] | length')
           if [ "$pr_count" -eq 0 ] && [ "$stop_count" -eq 0 ]; then
             gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "自動実行が終わりましたが、PR・停止理由コメントのいずれも作られていません（空の成功）。実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
