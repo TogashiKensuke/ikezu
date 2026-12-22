@@ -1,0 +1,54 @@
+---
+pagination:
+  data: card.scenes
+  size: 1
+  alias: scene
+  addAllPagesToCollections: true
+permalink: "card/{{ scene.id }}/"
+published: 2026-12-22
+updated: 2026-12-22
+eleventyComputed:
+  title: "{{ scene.name }}の京都弁フレーズ10選"
+  description: "{{ scene.name }}の場面で語られる京都弁の言い回し10個を、本音の意味と角の立たない返し方つきで紹介。気に入ったフレーズはシェア用のカード画像にできます。"
+  ogDescription: "{{ scene.name }}の京都弁フレーズ10選。本音と返し方つきで、カード画像にしてシェアできます。"
+  lead: "{{ scene.intro }}"
+---
+{% extends "article.njk" %}
+{#- フレーズは web/_data/card.json。カード画像は /card.js が Canvas で描く（外部へは送らない）。
+    シーン別ページは検索の着地点でindex対象。コンテンツページ数の上限には数えない（tests/site.test.mjs・ADR-0004） -#}
+
+{% block body %}
+      <p class="quiz-note">※ 言い回しの意味は、場面や話す人によって変わります。「そういう含みで語られることがある」という一例で、ふつうに気づかっているだけのことも多くあります。ネタとして楽しむためのものです。</p>
+
+      <div id="card-list" data-scene="{{ scene.name }}">
+        {%- for p in scene.phrases %}
+        <section class="card-item" data-phrase="{{ p.phrase }}" data-honne="{{ p.honne }}" data-reply="{{ p.reply }}">
+          <h2>「{{ p.phrase }}」</h2>
+          <p class="entry-honne">込められがちな気持ち：{{ p.honne }}</p>
+          <p>角の立たない返し方：{{ p.reply }}</p>
+          <p class="card-memo">使われる場面：{{ p.memo }}</p>
+          <button type="button" class="quiz-btn quiz-btn-sub card-make">この一言をカード画像にする</button>
+        </section>
+        {%- endfor %}
+      </div>
+
+      <div class="card-preview" id="card-preview" hidden>
+        <h2>できあがったカード</h2>
+        <canvas id="card-canvas" width="1200" height="630" aria-label="フレーズカードの画像"></canvas>
+        <button type="button" class="quiz-btn" id="card-share">シェア・保存する</button>
+        <p class="quiz-status" id="card-status" aria-live="polite"></p>
+      </div>
+      <noscript><p>カード画像の作成には JavaScript を使います。</p></noscript>
+
+      <h2>ほかの場面を見る</h2>
+      <ul class="related">
+        {%- for s in card.scenes %}{% if s.id != scene.id %}
+        <li><a href="/card/{{ s.id }}/">{{ s.name }}</a></li>
+        {%- endif %}{% endfor %}
+        <li><a href="/card/">場面の一覧にもどる</a></li>
+      </ul>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/card.js"></script>
+{% endblock %}

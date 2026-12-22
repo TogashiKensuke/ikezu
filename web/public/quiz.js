@@ -1,6 +1,7 @@
 // 本音クイズの画面（出題 → 解説 → 結果カード）。採点は quiz-logic.mjs。
 // 計測は quiz_start / quiz_answer / quiz_result / quiz_share の 4 イベントだけ（パラメータなし。回答内容は送らない）。
 import { grade, titleFor, converterHref } from "/quiz-logic.mjs";
+import { SERIF, shareImage } from "/share-image.js";
 
 const questions = JSON.parse(document.getElementById("quiz-data").textContent);
 const $ = (id) => document.getElementById(id);
@@ -122,7 +123,6 @@ function showResult() {
 
 // ── 結果カード画像（Canvas・1200x630） ──────────────────────
 // 文字は Canvas に描くだけで外部へは送らない。フォントは読み込めなければ serif にフォールバック。
-const SERIF = "'Shippori Mincho B1', 'Hiragino Mincho ProN', 'Yu Mincho', serif";
 
 function drawCard(canvas, correct, total, title) {
   canvas.width = 1200;
@@ -161,26 +161,8 @@ async function shareCard(correct, total, title, status) {
     status.textContent = "画像をつくれまへんどした。お手数ですがもう一度お試しください。";
     return;
   }
-  track("quiz_share");
-  const file = new File([blob], "ikezu-quiz.png", { type: "image/png" });
-  const data = { files: [file], text: `京都弁の本音クイズ：${title.name}（${total}問中${correct}問）`, url: location.href };
-  if (navigator.canShare?.(data)) {
-    try {
-      await navigator.share(data);
-      return;
-    } catch (e) {
-      if (e?.name === "AbortError") return; // ユーザーが閉じただけ
-    }
-  }
-  const a = el("a", { href: URL.createObjectURL(blob), download: "ikezu-quiz.png" });
-  document.body.append(a);
-  a.click();
-  // 即 revoke すると一部ブラウザでダウンロードが中断されるため遅らせる
-  setTimeout(() => {
-    a.remove();
-    URL.revokeObjectURL(a.href);
-  }, 1000);
-  status.textContent = "画像を保存しました。お好きなSNSに貼ってシェアしておくれやす。";
+  const shared = await shareImage(blob, "ikezu-quiz.png", `京都弁の本音クイズ：${title.name}（${total}問中${correct}問）`, status);
+  if (shared) track("quiz_share");
 }
 
 $("quiz-begin").addEventListener("click", begin);

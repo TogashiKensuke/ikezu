@@ -20,6 +20,8 @@ const withoutComments = (html) => html.replace(/<!--[\s\S]*?-->/g, "");
 const attr = (html, re) => html.match(re)?.[1];
 // コンテンツページ＝トップ・プライバシーポリシー以外のインデックス対象ページ（辞典・例文・コラム）
 const contentPages = () => htmlPages().filter((p) => !isNoindex(p.content) && !["/", "/privacy.html"].includes(p.url));
+// フレーズカードのシーン別ページ（/card/<scene>/）。上限の数え方だけ別扱い（ADR-0004）。ほかの検査は通常のコンテンツページと同じ
+const isCardScene = (p) => /^\/card\/[^/]+\/$/.test(p.url);
 // ページ専用データ（*.11tydata.json）の項目に、必須の値がすべて入っているか
 const readPageData = (name) => readJson(`web/${name}.11tydata.json`);
 function assertFilled(items, keys, label) {
@@ -169,7 +171,8 @@ test("トップの回遊リンクは結果カードの中と「変換の例」�
 test("記事ページは nav.json に related: true で登録されている（あわせて読みたいに出る）", async () => {
   const nav = await readJson("web/_data/nav.json");
   const related = nav.filter((n) => n.related).map((n) => n.url).sort();
-  assert.deepEqual(related, contentPages().map((p) => p.url).sort());
+  // シーン別ページは /card/ から辿る（nav に並べない）
+  assert.deepEqual(related, contentPages().filter((p) => !isCardScene(p)).map((p) => p.url).sort());
 });
 
 // 記事ページの前提（ADR-0004「記事ページを足すときの前提」）。
@@ -236,8 +239,9 @@ test("isoDate は YYYY-MM-DD と YAML の日付だけを受け、それ以外は
 // 大量生成コンテンツ規約と、同一 pub ID の本家への波及を避けるためのオーナー決定（2026-11-11・ADR-0004）。
 // 上限を変えるのはオーナーの判断を経てから。
 const MAX_CONTENT_PAGES = 10;
-test(`コンテンツページは ${MAX_CONTENT_PAGES} ページ以下（量産しない）`, () => {
-  const content = contentPages();
+// 数え方: シーン別ページは数えない（全フレーズをオーナーが PR で確認するツール型ページで、薄い量産ページの波及回避という上限の目的に反しない・2026-12-22 オーナー決定）。
+test(`コンテンツページは ${MAX_CONTENT_PAGES} ページ以下（量産しない。/card/<scene>/ は数えない）`, () => {
+  const content = contentPages().filter((p) => !isCardScene(p));
   assert.ok(content.length <= MAX_CONTENT_PAGES, `${content.length} ページある: ${content.map((p) => p.url).join(", ")}`);
 });
 
@@ -263,4 +267,33 @@ test("本音クイズのページ: 注記・データ・計測イベントがそ
   const js = await readFile(root("web/public/quiz.js"), "utf8");
   for (const name of ["quiz_start", "quiz_answer", "quiz_result", "quiz_share"]) assert.ok(js.includes(`"${name}"`), name);
   assert.ok(js.includes("場面や話す人で変わります") && js.includes("ネタとして楽しむ"), "結果画面の注記が無い");
+});
+
+test("フレーズカード: 6 シーン×10 件の全項目がそろい、シーン別ページがシーンごとの title / description で生成される", async () => {
+  const { scenes } = await readJson("web/_data/card.json");
+  assert.equal(scenes.length, 6);
+  const ids = new Set(scenes.map((s) => s.id));
+  assert.equal(ids.size, scenes.length, "シーン id が重複");
+  const top = page("/card/").content;
+  const titles = new Set();
+  const descriptions = new Set();
+  for (const s of scenes) {
+    assertFilled([s], ["id", "name", "intro"], "シーン");
+    assert.equal(s.phrases.length, 10, `${s.id} のフレーズ数`);
+    assertFilled(s.phrases, ["phrase", "honne", "reply", "memo"], `シーン ${s.id} のフレーズ`);
+    assert.ok(top.includes(`href="/card/${s.id}/"`), `/card/ に ${s.id} へのリンクが無い`);
+    const html = page(`/card/${s.id}/`).content;
+    assert.equal((html.match(/<section class="card-item"/g) ?? []).length, 10, `${s.id} の表示件数`);
+    assert.ok(!isNoindex(html), `${s.id} は index 対象`);
+    titles.add(attr(html, /<title>([^<]*)<\/title>/));
+    descriptions.add(attr(html, /<meta name="description" content="([^"]*)"/));
+    assert.ok(html.includes("場面や話す人によって変わります"), `${s.id} に注記が無い`);
+    assert.ok(html.includes('<script src="/card.js">'), `${s.id} が card.js を読まない`);
+    assert.ok(!html.includes("ad-zone"), `${s.id} に広告を出さない`);
+  }
+  assert.equal(titles.size, scenes.length, "title がシーンごとに異なる");
+  assert.equal(descriptions.size, scenes.length, "description がシーンごとに異なる");
+  const js = await readFile(root("web/public/card.js"), "utf8");
+  for (const name of ["card_scene_view", "card_generate", "card_share"]) assert.ok(js.includes(`"${name}"`), name);
+  assert.ok(page("/").content.includes('href="/card/"') && page("/quiz/").content.includes('href="/card/"'), "トップとクイズから /card/ へのリンクが無い");
 });
