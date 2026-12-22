@@ -4,5 +4,6 @@
   { "url": "/reibun/", "label": "シーン別 いけず例文集", "related": true },
   { "url": "/ikezu-towa/", "label": "「いけず」とは？", "related": true },
   { "url": "/quiz/", "label": "京都弁の本音クイズ", "related": true },
+  { "url": "/card/", "label": "京都弁フレーズカード", "related": true },
   { "url": "/privacy.html", "label": "プライバシーポリシー" }
 ]
