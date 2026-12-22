@@ -2,7 +2,6 @@
 // 計測は card_scene_view / card_generate / card_share の 3 イベントだけ（パラメータなし）。
 const track = (name) => window.gtag?.("event", name);
 const $ = (id) => document.getElementById(id);
-const SERIF = "'Shippori Mincho B1', 'Hiragino Mincho ProN', 'Yu Mincho', serif";
 
 const list = $("card-list");
 const preview = $("card-preview");
@@ -25,12 +24,12 @@ function wrap(g, text, maxWidth, maxLines) {
   if (line) lines.push(line);
   if (lines.length > maxLines) {
     lines.length = maxLines;
-    lines[maxLines - 1] = lines[maxLines - 1].replace(/.$/, "…");
+    lines[maxLines - 1] = Array.from(lines[maxLines - 1]).slice(0, -1).join("") + "…";
   }
   return lines;
 }
 
-function drawCard(item) {
+function drawCard(item, SERIF) {
   const g = canvas.getContext("2d");
   g.clearRect(0, 0, 1200, 630);
   g.fillStyle = "#f3ece0";
@@ -60,8 +59,9 @@ async function make(section) {
   try {
     await document.fonts?.load("700 40px 'Shippori Mincho B1'");
   } catch { /* フォントなしでも描ける */ }
+  const { SERIF } = await import("/share-image.js");
   current = { scene: list.dataset.scene, phrase: section.dataset.phrase, honne: section.dataset.honne };
-  drawCard(current);
+  drawCard(current, SERIF);
   track("card_generate");
   status.textContent = "";
   preview.hidden = false;
@@ -75,27 +75,9 @@ async function share() {
     status.textContent = "画像をつくれまへんどした。お手数ですがもう一度お試しください。";
     return;
   }
-  track("card_share");
-  const file = new File([blob], "ikezu-card.png", { type: "image/png" });
-  const data = { files: [file], text: `京都弁フレーズカード：「${current.phrase}」`, url: location.href };
-  if (navigator.canShare?.(data)) {
-    try {
-      await navigator.share(data);
-      return;
-    } catch (e) {
-      if (e?.name === "AbortError") return; // ユーザーが閉じただけ
-    }
-  }
-  // Web Share API が使えないときはダウンロードに回す
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "ikezu-card.png" });
-  document.body.append(a);
-  a.click();
-  // 即 revoke すると一部ブラウザでダウンロードが中断されるため遅らせる
-  setTimeout(() => {
-    a.remove();
-    URL.revokeObjectURL(a.href);
-  }, 1000);
-  status.textContent = "画像を保存しました。お好きなSNSに貼ってシェアしておくれやす。";
+  const { shareImage } = await import("/share-image.js");
+  const shared = await shareImage(blob, "ikezu-card.png", `京都弁フレーズカード：「${current.phrase}」`, status);
+  if (shared) track("card_share");
 }
 
 track("card_scene_view");
