@@ -5,6 +5,8 @@
 // ※ 両方そろって初めて有効。片方だけだと正規ユーザーが弾かれる。空なら Turnstile 無効（開発状態）。
 const TURNSTILE_SITEKEY = "0x4AAAAAADXBX8lG3dzLOLlg"; // 本番 sitekey（公開可・ikezu.gatowostudio.com）
 
+import { isDailyCapResponse } from "/convert-error.mjs";
+
 const $ = (id) => document.getElementById(id);
 
 // ── 入力文字数カウンター（50字上限を視覚化）────────────────────
@@ -89,7 +91,7 @@ async function convert() {
 
   busy = true;
   $("btn").disabled = true; $("btn").textContent = "ただいま思案中どす…";
-  $("err").textContent = ""; $("result").classList.remove("show");
+  $("err").textContent = ""; $("result").classList.remove("show"); $("capnotice").hidden = true;
   try {
     const res = await fetch("/api/convert", {
       method: "POST",
@@ -97,6 +99,12 @@ async function convert() {
       body: JSON.stringify({ text, turnstileToken }),
     });
     const data = await res.json();
+    if (isDailyCapResponse(res.status, data)) {
+      // 日次上限到達: エラー文ではなく、API を使わない既存ページへの案内を出す（計測は回数のみ）
+      $("capnotice").hidden = false;
+      trackEvent("convert_daily_cap");
+      return;
+    }
     if (!res.ok || !data.ikezu) throw new Error(data.error || "失敗");
     $("ikezu").textContent = data.ikezu;
     lastHonne = text; // この本音から生まれた結果、として記録

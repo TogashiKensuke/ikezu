@@ -3,7 +3,7 @@
 // ※ lib/ 配下に置くことで Netlify の関数検出・バンドル対象から外れる。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import handler from "../convert.mjs";
+import handler, { DAILY_CAP_CODE } from "../convert.mjs";
 
 process.env.ANTHROPIC_API_KEY = "sk-test-dummy"; // 503（キー未設定）を避ける。実際の呼び出しはモック
 
@@ -69,4 +69,37 @@ test("handler: モデル出力が空 → 502「言葉が浮かばへん」", asy
   const { status, body } = await call(post({ text: "本音" }));
   assert.equal(status, 502);
   assert.match(body.error, /浮かばへん/);
+});
+
+test("handler: 日次キャップ到達の 503 は code=daily_cap を持ち、Anthropic を呼ばない", async () => {
+  // 本番で Blobs が使えない → 日次キャップは fail-closed（到達扱い）になる。Turnstile は成功をモック。
+  process.env.CONTEXT = "production";
+  process.env.TURNSTILE_SECRET = "dummy";
+  let anthropicCalled = false;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("challenges.cloudflare.com")) return okResponse({ success: true });
+    anthropicCalled = true;
+    throw new Error("呼ばれてはいけない: " + url);
+  };
+  try {
+    const { status, body } = await call(post({ text: "また長居して困る", turnstileToken: "t" }));
+    assert.equal(status, 503);
+    assert.equal(body.code, DAILY_CAP_CODE);
+    assert.equal(anthropicCalled, false);
+  } finally {
+    delete process.env.CONTEXT;
+    delete process.env.TURNSTILE_SECRET;
+  }
+});
+
+test("handler: キー未設定の 503 は daily_cap ではない（案内に誤爆しない）", async () => {
+  const saved = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  try {
+    const { status, body } = await call(post({ text: "また長居して困る" }));
+    assert.equal(status, 503);
+    assert.equal(body.code, undefined);
+  } finally {
+    process.env.ANTHROPIC_API_KEY = saved;
+  }
 });

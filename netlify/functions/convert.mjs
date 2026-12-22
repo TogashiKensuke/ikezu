@@ -10,6 +10,9 @@ import { isAllowedOrigin, clientIp, verifyTurnstile } from "./lib/security.mjs";
 import { ipRateLimited, dailyCapReached } from "./lib/ratelimit.mjs";
 import { requestIkezu } from "./lib/anthropic.mjs";
 
+// 日次キャップ到達を他の 503（準備中など）と見分けるための識別子。フロント web/public/convert-error.mjs と同期。
+export const DAILY_CAP_CODE = "daily_cap";
+
 function json(obj, status) {
   return new Response(JSON.stringify(obj), {
     status,
@@ -53,7 +56,7 @@ export default async (req, context) => {
   // 全体の日次キャップ（課金が発生し得る Anthropic 呼び出しの直前で予約加算。お金の天井）。
   if (await dailyCapReached()) {
     console.warn("[convert] 日次変換上限に到達 — 本日は以降を停止");
-    return json({ error: "今日はぎょうさんお越しやして、店じまいどす。また明日おこしやす。" }, 503);
+    return json({ error: "今日はぎょうさんお越しやして、店じまいどす。また明日おこしやす。", code: DAILY_CAP_CODE }, 503);
   }
 
   const result = await requestIkezu(v.text, apiKey);
