@@ -56,6 +56,18 @@ ads: true
 
     <div class="err" id="err" role="alert" aria-live="assertive"></div>
 
+    <!-- 日次変換上限に達したときだけ app.js が表示（issue #20）。API を使わない既存ページへ案内する -->
+    <div class="capnotice" id="capnotice" role="status" hidden>
+      <p>本日の変換上限に達しました。今日はぎょうさんお越しやして、店じまいどす。明日またお試しください。</p>
+      <p>変換のいらん読みもの・遊びなら、まだご案内できますえ。</p>
+      <nav class="next-links" aria-label="変換なしで楽しめるページ">
+        <a class="main" href="/reibun/">シーン別の例文集</a>
+        <a class="sub" href="/jiten/">京都のいけず一覧</a>
+        <a class="sub" href="/quiz/">京都弁の本音クイズ</a>
+        <a class="sub" href="/card/">京都弁フレーズカード</a>
+      </nav>
+    </div>
+
     <div class="result" id="result" aria-live="polite">
       <div class="result-label">― お返事 ―</div>
       <p class="ikezu" id="ikezu"></p>
@@ -123,5 +135,5 @@ ads: true
 {% endblock %}
 
 {% block scripts %}
-  <script src="/app.js"></script>
+  <script type="module" src="/app.js"></script>
 {% endblock %}

@@ -57,6 +57,9 @@ textarea:focus{ outline:none; border-color:var(--indigo); }
 .next-links .sub{ font-size:12px; color:rgba(243,236,224,.75); }
 .err{ margin-top:16px; color:var(--vermilion); font-size:14px; text-align:center;
       font-family:'Shippori Mincho B1',serif; }
+.capnotice{ margin-top:16px; text-align:center; font-size:14px; font-family:'Shippori Mincho B1',serif; }
+.capnotice .next-links{ border-top:0; margin-top:4px; }
+.capnotice .next-links a{ color:var(--vermilion); }
 footer{ text-align:center; margin-top:22px; font-family:'Shippori Mincho B1',serif; font-size:11.5px;
         color:#8a8170; letter-spacing:1px; }
 .lead{ margin-top:34px; }
