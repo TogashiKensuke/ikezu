@@ -68,7 +68,7 @@
 
 1. **プライバシーとメッセージ** → GDPR メッセージ（CMP）を作成・公開（EEA 同意管理）。
 2. **自動広告はオンにしない**（ルートドメイン単位でしか設定できず、本家 gatowostudio.com にも出てしまう・ADR-0003 追記）。
-3. **広告 → 広告ユニット** で手動ユニット（ディスプレイ／記事内／マルチプレックス）を **ikezu 専用に**作成 → スロットIDを取得。
+3. **広告 → 広告ユニット** で手動ユニット（ディスプレイ／記事内）を **ikezu 専用に**作成 → スロットIDを取得。
    - `web/public/ads.js` の `ADSENSE_UNITS` の該当ユニットの `slot` に貼り、`ADSENSE_ENABLED` を `true` に。
 4. ※ ads.txt は本家ルート `gatowostudio.com/ads.txt`（同一 pub ID）が継承するので追加不要。
 
@@ -94,7 +94,7 @@
 ## 7. 公開後の動作確認
 
 - `https://ikezu.gatowostudio.com/` 表示、変換が動く（`/api/convert` が 200）。
-- 広告: `ADSENSE_UNITS` で slot を設定した手動ユニット（結果直下・記事内・末尾）の表示。
+- 広告: `ADSENSE_UNITS` で slot を設定した手動ユニット（結果直下・記事内）の表示。
 - OGP: X / Facebook のカードバリデータで `ogp.png` が出るか。
 - Turnstile: secret 設定時、変換にトークン検証がかかるか。
 - GA4: リアルタイムレポートに自分のアクセスが出るか。変換すると `convert` イベント、コピー/シェアで `copy_ikezu`/`share` イベントが記録されるか（EEA 以外なら同意なしで即計測）。
