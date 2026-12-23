@@ -103,7 +103,7 @@ jobs:
               fi
             else
               echo "NG: $name ($url -> $status) $detail"
-              body=$(printf '本番監視で異常を検知しました。\n\n- 検査: %s\n- 対象: %s\n- 結果: %s（%s）\n- 検知: %s\n- 実行: %s\n\n修正は、富樫さんがこのIssueに claude-implement ラベルを付けたときに自動で始まります（Muse経由でも可）。正常に戻れば監視が2回連続正常で自動クローズします。\n\n<!-- monitor:%s -->\n<!-- failure -->' "$name" "$url" "$status" "$detail" "$NOW" "$RUN_URL" "$name")
+              body=$(printf '本番監視で異常を検知しました。\n\n- 検査: %s\n- 対象: %s\n- 結果: %s（%s）\n- 検知: %s\n- 実行: %s\n\n修正は自動では始まりません。扱いを決めてから着手します。正常に戻れば監視が2回連続正常で自動クローズします。\n\n<!-- monitor:%s -->\n<!-- failure -->' "$name" "$url" "$status" "$detail" "$NOW" "$RUN_URL" "$name")
               if [ -n "$issue" ]; then
                 if gh issue comment "$issue" --body "$body"; then
                   echo "UPDATED: #$issue ($name)"
