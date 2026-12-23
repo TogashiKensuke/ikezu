@@ -29,11 +29,6 @@ const ADSENSE_UNITS = {
     attrs: { "data-ad-layout": "in-article", "data-ad-format": "fluid" },
     style: "text-align:center;",
   },
-  // ページ末尾のマルチプレックス
-  multiplex: {
-    slot: "",
-    attrs: { "data-ad-format": "autorelaxed" },
-  },
 };
 
 function loadAdSense() {

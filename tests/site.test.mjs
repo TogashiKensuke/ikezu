@@ -126,11 +126,11 @@ test("広告枠は ads.js に定義済みのユニットだけを使い、枠の
   }
 });
 
-test("広告を出す記事ページは記事内広告とマルチプレックスを 1 枠ずつ持つ（オーナー決定・2 枠）", () => {
+test("広告を出す記事ページは記事内広告を 1 枠だけ持つ（オーナー決定・ADR-0003）", () => {
   for (const p of contentPages()) {
-    const units = [...p.content.matchAll(/data-ad-unit="([^"]+)"/g)].map((m) => m[1]).sort();
+    const units = [...p.content.matchAll(/data-ad-unit="([^"]+)"/g)].map((m) => m[1]);
     const hasAds = p.content.includes('<script src="/ads.js"></script>');
-    assert.deepEqual(units, hasAds ? ["article", "multiplex"] : [], p.url);
+    assert.deepEqual(units, hasAds ? ["article"] : [], p.url);
   }
 });
 
@@ -201,7 +201,7 @@ test("シーン別いけず例文集のデータは全項目そろっていて�
   const { scenes } = await readPageData("reibun");
   assertFilled(scenes, ["id", "name", "intro"], "シーン");
   for (const s of scenes) assertFilled(s.examples, ["honne", "ikezu"], `シーン ${s.id} の例文`);
-  // 記事内広告は最後のシーンの後ろに置かない（末尾のマルチプレックスと近づきすぎるため）
+  // 記事内広告は最後のシーンの後ろに置かない（本文の途中に置く枠であり、末尾の「あわせて読みたい」のリンクとも離すため）
   assert.equal(scenes.filter((s) => s.adAfter).length, 1, "adAfter はちょうど 1 シーン");
   assert.ok(!scenes.at(-1).adAfter, "adAfter を最後のシーンに付けない");
   const examples = scenes.flatMap((s) => s.examples);
