@@ -6,6 +6,8 @@
 const TURNSTILE_SITEKEY = "0x4AAAAAADXBX8lG3dzLOLlg"; // 本番 sitekey（公開可・ikezu.gatowostudio.com）
 
 import { isDailyCapResponse } from "/convert-error.mjs";
+import { loadCardFonts, shareResultCard } from "/result-card.mjs";
+import { IMAGE_ERROR, SITE_URL } from "/share-image.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -72,7 +74,7 @@ PRESETS.forEach((p) => {
 
 // ── 変換（1 入力 = 1 API コール）────────────────────────────────
 let busy = false;
-let lastHonne = ""; // 直近に変換した本音（シェア文に対比で載せる）
+let lastHonne = ""; // 直近に変換した本音（シェア文・シェア画像に対比で載せる）
 async function convert() {
   const text = $("input").value.trim();
   if (!text || busy) return;
@@ -92,6 +94,7 @@ async function convert() {
   busy = true;
   $("btn").disabled = true; $("btn").textContent = "ただいま思案中どす…";
   $("err").textContent = ""; $("result").classList.remove("show"); $("capnotice").hidden = true;
+  $("sharestatus").textContent = "";
   try {
     const res = await fetch("/api/convert", {
       method: "POST",
@@ -109,6 +112,7 @@ async function convert() {
     $("ikezu").textContent = data.ikezu;
     lastHonne = text; // この本音から生まれた結果、として記録
     $("result").classList.add("show");
+    loadCardFonts(lastHonne, data.ikezu); // 画像シェアの準備（待たない）
     trackEvent("convert"); // 変換成功（回数のみ・本音テキストは送らない）
   } catch (e) {
     $("err").textContent = (e && e.message) ? e.message : "変換に失敗しましたわ。もういっぺん試しておくれやす。";
@@ -132,13 +136,27 @@ $("share").onclick = () => {
   const ikezu = $("ikezu").textContent;
   if (!ikezu) return;
   const text = "本音：" + lastHonne + "\nいけず：" + ikezu + "\n\n#いけず変換所";
-  const url = "https://ikezu.gatowostudio.com"; // web/_data/site.json の url と同期（app.js はビルドを通らない）
   window.open(
-    "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url),
+    "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(SITE_URL),
     "_blank",
     "noopener",
   );
   trackEvent("share");
+};
+// 本音→いけずの対比を画像にして共有する（共有できない環境では保存）。計測は共有・保存できた回数だけ。
+$("shareimage").onclick = async () => {
+  const ikezu = $("ikezu").textContent;
+  if (!ikezu) return;
+  const button = $("shareimage");
+  button.disabled = true; // 共有画面を開いている間の二度押しで、保存に回ってしまうのを防ぐ
+  $("sharestatus").textContent = "";
+  try {
+    if (await shareResultCard(lastHonne, ikezu, $("sharestatus"))) trackEvent("share_image");
+  } catch {
+    $("sharestatus").textContent = IMAGE_ERROR;
+  } finally {
+    button.disabled = false;
+  }
 };
 
 // ── 回遊導線（例文集・一覧へのリンク）のクリック計測（issue #26）────────

@@ -45,10 +45,13 @@ textarea:focus{ outline:none; border-color:var(--indigo); }
                color:rgba(243,236,224,.6); margin-bottom:14px; }
 .ikezu{ font-family:'Shippori Mincho B1',serif; font-weight:600; font-size:19px; line-height:1.9;
         color:var(--washi); margin:0; letter-spacing:1px; }
-.actions{ display:flex; gap:10px; justify-content:center; margin-top:18px; }
+.actions{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:18px; }
 .action{ font-size:12px; color:#f6c89a; background:none; border:1px solid #f6c89a; border-radius:999px;
          padding:5px 14px; cursor:pointer; transition:all .2s; }
 .action:hover{ background:var(--vermilion); border-color:var(--vermilion); color:var(--washi); }
+.action:disabled{ opacity:.6; cursor:default; }
+.share-status{ font-size:12px; color:var(--washi); margin:10px 0 0; }
+.share-status:empty{ margin:0; }
 /* 結果カード内の回遊導線（issue #26・計測は data-kaiyu → app.js の KAIYU_EVENTS）。狭い幅では縦に積む。タップ領域は高さ 44px 以上 */
 .next-links{ display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px 16px;
              margin-top:14px; padding-top:8px; border-top:1px solid rgba(243,236,224,.15); }
