@@ -1,7 +1,7 @@
 // 本音クイズの画面（出題 → 解説 → 結果カード）。採点は quiz-logic.mjs。
 // 計測は quiz_start / quiz_answer / quiz_result / quiz_share の 4 イベントだけ（パラメータなし。回答内容は送らない）。
 import { grade, titleFor, converterHref } from "/quiz-logic.mjs";
-import { SERIF, shareImage } from "/share-image.js";
+import { SERIF, shareCanvas } from "/share-image.js";
 
 const questions = JSON.parse(document.getElementById("quiz-data").textContent);
 const $ = (id) => document.getElementById(id);
@@ -156,12 +156,7 @@ async function shareCard(correct, total, title, status) {
   } catch { /* フォントなしでも描ける */ }
   const canvas = document.createElement("canvas");
   drawCard(canvas, correct, total, title);
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-  if (!blob) {
-    status.textContent = "画像をつくれまへんどした。お手数ですがもう一度お試しください。";
-    return;
-  }
-  const shared = await shareImage(blob, "ikezu-quiz.png", `京都弁の本音クイズ：${title.name}（${total}問中${correct}問）`, status);
+  const shared = await shareCanvas(canvas, "ikezu-quiz.png", `京都弁の本音クイズ：${title.name}（${total}問中${correct}問）`, status, location.href);
   if (shared) track("quiz_share");
 }
 
