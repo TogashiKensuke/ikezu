@@ -27,7 +27,7 @@ export function isAllowedOrigin(req, allowed = ALLOWED_ORIGINS) {
 
 // 自分の PC での開発（netlify dev）か。鍵なし・Blobs 障害のときに変換を通してよいのはここだけ。
 // 本番・プレビュー・環境が不明なときは false（止める側）。
-// process.env.CONTEXT はビルド用の変数で、関数の実行時にある保証が無いので使わない（issue #43）。
+// 環境変数 CONTEXT は Netlify のビルド用で、関数の実行時にある保証が無いので使わない（issue #43）。
 export function isLocalDev(context) {
   return context?.deploy?.context === "dev";
 }
