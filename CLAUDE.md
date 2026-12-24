@@ -17,11 +17,11 @@
 - フロント: 静的サイト。ページは `web/*.njk`（共通レイアウト `web/_includes/base.njk`）を **Eleventy** で `dist/` に生成する
   （issue #12・ADR-0004）。`web/public/`（`app.js`＝変換画面・`ads.js`＝広告・`ga.js`＝同意の既定値と GA・`styles.css`・画像）は
   素のまま丸ごとコピーされる。**公開されるのは `web/public/` の中身と `web/*.njk` から生成したページだけ**。クライアント側フレームワークは無し
-- バックエンド: Netlify Functions の関数 1 個（中継）
+- バックエンド: Netlify Functions の関数 2 個（変換の中継 `convert.mjs` と、古い IP の記録を消す定期実行 `cleanup-ip-records.mjs`＝ADR-0002）
   - ブラウザ → `POST /api/convert` → 関数内で Claude API を呼ぶ
   - **API キーは関数の環境変数 `ANTHROPIC_API_KEY` のみ。クライアントには絶対に出さない。**
-  - 実装は `netlify/functions/convert.mjs`（薄い HTTP ハンドラ）＋ `netlify/functions/lib/*`
-    （`anthropic` / `ratelimit` / `security` / `validation` に責務分割）。ルーティングは関数側の
+  - 変換の実装は `netlify/functions/convert.mjs`（薄い HTTP ハンドラ）＋ `netlify/functions/lib/*`
+    （`anthropic` / `ratelimit` / `security` / `validation` に責務分割。掃除のロジックは `ip-cleanup`）。ルーティングは関数側の
     `export const config = { path: "/api/convert" }` で定義（`netlify.toml` に redirects 不要）。
 - モデル: 本番は `claude-haiku-5-5`・思考量 medium (短文変換は Haiku で十分・最安)。
   プリセット例文は API を呼ばず `web/public/presets.mjs` の用意済みの答えを出す

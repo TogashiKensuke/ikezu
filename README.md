@@ -8,6 +8,7 @@
 ## 構成
 - `web/` … 静的フロント。`*.njk` を Eleventy で `dist/` に生成（共通レイアウトは `web/_includes/base.njk`）。`web/public/` は素のまま公開
 - `netlify/functions/convert.mjs` ＋ `netlify/functions/lib/*` … Claude API 中継 (キー秘匿)
+- `netlify/functions/cleanup-ip-records.mjs` … レート制限用の古い IP の記録を消す定期実行（ロジックは `lib/ip-cleanup.mjs`）
 - `CLAUDE.md` … Claude Code 用プロジェクトメモリ (最初に読む)
 - `SPEC.md` … 仕様書 (AdSense / サブドメイン要件)
 - `docs/decisions/` … 設計判断の記録 (ADR)

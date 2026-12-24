@@ -60,6 +60,11 @@ test("evaluateIpWindow: ウィンドウ外の古い記録は除外される", ()
   assert.equal(second.timestamps.length, 1);
 });
 
+test("evaluateIpWindow: 枠の長さ以上に未来の時刻は壊れた値として数えない", () => {
+  const r = evaluateIpWindow(Array(10).fill(600_001), 0, 600_000, 10);
+  assert.deepEqual(r, { limited: false, timestamps: [0] });
+});
+
 test("evaluateIpWindow: 保存配列は max+1 件で頭打ちになる", () => {
   let state;
   const now = 1000;
@@ -155,4 +160,21 @@ test("dailyCapReached: dev(非production)の Blobs 障害は fail-open（false=�
   } finally {
     if (prev !== undefined) process.env.CONTEXT = prev;
   }
+});
+
+test("ipRateLimited: 競合がリトライ上限に達したときのログに IP アドレスを出さない", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const store = makeFakeStore();
+  store.setJSON = async () => ({ modified: false });
+  await ipRateLimited("203.0.113.5", Date.now(), store);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.doesNotMatch(warn.mock.calls[0].arguments.join(" "), /203\.0\.113\.5/);
+});
+
+test("ipRateLimited: Blobs 障害のログにエラー本文（URL = IP アドレスを含み得る）を出さない", async (t) => {
+  const error = t.mock.method(console, "error", () => {});
+  const store = { getWithMetadata: () => Promise.reject(new TypeError("GET /ip:203.0.113.5")) };
+  assert.equal(await ipRateLimited("203.0.113.5", Date.now(), store), false);
+  assert.match(error.mock.calls[0].arguments.map(String).join(" "), /TypeError/);
+  assert.doesNotMatch(error.mock.calls[0].arguments.map(String).join(" "), /203\.0\.113\.5/);
 });
