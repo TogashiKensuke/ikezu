@@ -12,9 +12,10 @@ const ENV = {
   ).toString("base64"),
 };
 
-// usedToday: 今日すでに変換した回数 / blobsDown: true なら Blobs への要求をすべて拒否する（401。5xx と違い再送されないので、すぐ終わる）
+// usedToday: 今日すでに変換した回数 / apiKeyMissing: true なら API キーを未設定にする
+// blobsDown: true なら Blobs への要求をすべて拒否する（401。5xx と違い再送されないので、すぐ終わる）
 // 関数の応答と、関数が呼んだ URL の一覧を返す。
-export async function convertInProduction({ usedToday = 0, blobsDown = false }) {
+export async function convertInProduction({ usedToday = 0, apiKeyMissing = false, blobsDown = false }) {
   const urls = [];
   const fakeFetch = async (input, { method = "GET" } = {}) => {
     const url = String(input);
@@ -31,6 +32,7 @@ export async function convertInProduction({ usedToday = 0, blobsDown = false }) 
   const savedEnv = Object.fromEntries(Object.keys(ENV).map((name) => [name, process.env[name]]));
   globalThis.fetch = fakeFetch;
   Object.assign(process.env, ENV);
+  if (apiKeyMissing) delete process.env.ANTHROPIC_API_KEY;
   try {
     const request = new Request(`${ORIGIN}/api/convert`, {
       method: "POST",
