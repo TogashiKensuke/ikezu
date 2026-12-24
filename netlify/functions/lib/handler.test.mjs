@@ -177,23 +177,3 @@ test("handler: dev は鍵なし・Blobs 障害でも変換できる（CONTEXT �
     assert.equal((await call(post({ text: "本音" }))).status, 200, env);
   });
 });
-
-// 【一時的】logDeployContext と一緒に消す（issue #43）。
-test("handler: 確認用ログは GET で 1 行だけ出し、決まった語と CONTEXT の有無しか含まない", async (t) => {
-  const log = t.mock.method(console, "log", () => {});
-  const get = () => new Request(`${ORIGIN}/api/convert`, { headers: { "x-nf-client-connection-ip": "203.0.113.5" } });
-  await handler(get(), deployContext("production"));
-  await handler(get(), deployContext("203.0.113.5"));
-  process.env.CONTEXT = "secret-value";
-  try {
-    await handler(get(), undefined);
-    await call(post({ text: "" }), deployContext("production")); // POST では出さない
-  } finally {
-    delete process.env.CONTEXT;
-  }
-  assert.deepEqual(log.mock.calls.map((c) => c.arguments), [
-    ["[convert] deploy context: production / CONTEXT env set: false"],
-    ["[convert] deploy context: unknown / CONTEXT env set: false"],
-    ["[convert] deploy context: unknown / CONTEXT env set: true"],
-  ]);
-});

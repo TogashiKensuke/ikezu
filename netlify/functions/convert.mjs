@@ -25,20 +25,9 @@ function json(obj, status) {
   });
 }
 
-// 【一時的】本番で context.deploy.context の値を確かめるログ（issue #43）。消す条件と、一緒に消すものは docs/RESULT.md の issue #43。
-// 値は決まった語に丸め、CONTEXT は有無だけを出す。
-function logDeployContext(context) {
-  const value = context?.deploy?.context;
-  const label = ["production", "deploy-preview", "branch-deploy", "dev"].includes(value) ? value : "unknown";
-  console.log(`[convert] deploy context: ${label} / CONTEXT env set: ${Boolean(process.env.CONTEXT)}`);
-}
-
 export default async (req, context) => {
   // 同一オリジン専用。クロスオリジン利用は想定せず、プリフライト(OPTIONS)も扱わない。
-  if (req.method !== "POST") {
-    logDeployContext(context); // 変換せずに、ページを開くだけ（GET）で出せる場所に置く
-    return json({ error: "POST しておくれやす。" }, 405);
-  }
+  if (req.method !== "POST") return json({ error: "POST しておくれやす。" }, 405);
   if (!isAllowedOrigin(req)) return json({ error: "どちらさんどす？" }, 403);
 
   let body;

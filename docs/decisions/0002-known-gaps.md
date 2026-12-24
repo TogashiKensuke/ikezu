@@ -100,8 +100,9 @@ reviewer + devil 一致の結論: **現状はコストドレインをほぼ防�
   `context.deploy.context` が `dev`（netlify dev）のときだけ。本番・プレビュー・値が不明なときは止める。
   - **きっかけ**: 以前は `process.env.CONTEXT === "production"` のときだけ止めていた。`CONTEXT` は Netlify のビルド用の変数で、
     公式文書の「関数の実行時に使える変数」に無い。本番で空なら、どちらの安全装置も通す側に進む。
-  - **前提（本番では未確認）**: この値はランタイムが要求ヘッダ `x-nf-deploy-context` から作る。外から付けた値を Netlify の入口が
-    捨てることを前提にしている。netlify dev では付けても変わらなかった。確かめ方は `docs/RESULT.md` の issue #43。
+  - **前提**: この値はランタイムが要求ヘッダ `x-nf-deploy-context` から作る（`@netlify/serverless-functions-api` 2.33.0 の実装）。
+    外から付けた値を Netlify の入口が捨てることを前提にしている。2026-12-24 に本番で 1 回、このヘッダを `dev` にした GET を送り、
+    `production` のままだった。Netlify の動作に依存し、このリポジトリのテストでは守れない。記録は `docs/RESULT.md` の issue #43。
   - **プレビューも止める理由**: URL が公開され得る。許可オリジンに無いので画面からの変換は元から 403 で、通す利点がほぼ無い。
 - ✅ **IP の記録の掃除（issue #44・2026-12-24 オーナー決定）**: 定期実行の関数 `cleanup-ip-records.mjs` が 1 日 1 回、
   最後の利用からレート制限の枠（既定 10 分）を過ぎた `ip:` の記録を消す。`day:`（日次カウンタ）は消さない。
