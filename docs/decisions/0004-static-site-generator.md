@@ -82,3 +82,5 @@ Google の大量生成コンテンツ規約（scaled content abuse）と、同�
   - sitemap から `lastmod` を外した（ビルド環境ではファイル日時が当てにならないため）。プライバシーポリシーの `robots: all`（既定と同じ）を外した。
 - 導入時（2026-11-11）の `npm audit` の警告は `@netlify/blobs` 経由のもので、Eleventy 由来ではなかった。
   その後 Eleventy が使う `domutils` にも警告が出たため、3.2.0 に上げた（2026-12-24）。警告が出たら両方の経路を見る。
+- テンプレートの描画は `@11ty/nunjucks` 3.3.0 のまま（2026-12-24）。Eleventy 3.2.0 の指定は本家の `nunjucks` なので、
+  `package-lock.json` を作り直すと本家に替わり得る。そのときは生成ページを前後で比べる。
