@@ -5,7 +5,7 @@
 // ※ 両方そろって初めて有効。片方だけだと正規ユーザーが弾かれる。空なら Turnstile 無効（開発状態）。
 const TURNSTILE_SITEKEY = "0x4AAAAAADXBX8lG3dzLOLlg"; // 本番 sitekey（公開可・ikezu.gatowostudio.com）
 
-import { isDailyCapResponse } from "/convert-error.mjs";
+import { convertErrorMessage, isDailyCapResponse } from "/convert-error.mjs";
 import { loadCardFonts, shareResultCard } from "/result-card.mjs";
 import { IMAGE_ERROR, SITE_URL } from "/share-image.js";
 
@@ -95,27 +95,33 @@ async function convert() {
   $("btn").disabled = true; $("btn").textContent = "ただいま思案中どす…";
   $("err").textContent = ""; $("result").classList.remove("show"); $("capnotice").hidden = true;
   $("sharestatus").textContent = "";
+  let received = false;
+  let data = null;
   try {
     const res = await fetch("/api/convert", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ text, turnstileToken }),
     });
-    const data = await res.json();
+    // res.json() だと、受信中の回線切れと「JSON でない応答」を見分けられないので 2 段に分ける
+    const body = await res.text();
+    received = true;
+    data = JSON.parse(body);
     if (isDailyCapResponse(res.status, data)) {
       // 日次上限到達: エラー文ではなく、API を使わない既存ページへの案内を出す（計測は回数のみ）
       $("capnotice").hidden = false;
       trackEvent("convert_daily_cap");
       return;
     }
-    if (!res.ok || !data.ikezu) throw new Error(data.error || "失敗");
+    if (!res.ok || !data?.ikezu) throw new Error(`変換結果が無い応答（HTTP ${res.status}）`);
     $("ikezu").textContent = data.ikezu;
     lastHonne = text; // この本音から生まれた結果、として記録
     $("result").classList.add("show");
     loadCardFonts(lastHonne, data.ikezu); // 画像シェアの準備（待たない）
     trackEvent("convert"); // 変換成功（回数のみ・本音テキストは送らない）
   } catch (e) {
-    $("err").textContent = (e && e.message) ? e.message : "変換に失敗しましたわ。もういっぺん試しておくれやす。";
+    console.error("[convert]", e); // 画面には出さないので、原因はここに残す
+    $("err").textContent = convertErrorMessage({ received, data });
   } finally {
     // Turnstile トークンは使い捨て。次の変換に備えてリセット
     if (TURNSTILE_SITEKEY) window.turnstile?.reset(cfWidgetId);
