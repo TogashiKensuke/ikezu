@@ -7,7 +7,7 @@ import {
   ipBucket,
   jstDateKey,
   ipRateLimited,
-  dailyCapReached,
+  checkDailyCap,
 } from "./ratelimit.mjs";
 
 // 最小の Blobs フェイク。条件付き書き込みは再現しない（本物のクライアントを使う ratelimit-blobs.test.mjs で確かめる）。
@@ -116,24 +116,36 @@ test("ipRateLimited: Blobs 障害時は fail-open（false=通す）", async () =
   assert.equal(await ipRateLimited("1.2.3.4", Date.now(), throwingStore), false);
 });
 
-test("dailyCapReached: 上限超過で true（既定250を大きく超える初期値で確認）", async () => {
+test("checkDailyCap: 上限超過で limited（既定250を大きく超える初期値で確認）", async () => {
   const store = makeFakeStore();
   store.map.set(`day:${jstDateKey(Date.now())}`, { data: { c: 99_999 }, etag: "x" });
-  assert.equal(await dailyCapReached({ store }), true);
+  assert.equal(await checkDailyCap({ store }), "limited");
 });
 
-test("dailyCapReached: Blobs 障害は既定で fail-closed（true=止める）", async () => {
-  assert.equal(await dailyCapReached({ store: throwingStore }), true);
+test("checkDailyCap: Blobs 障害は既定で fail-closed（上限とは別の unavailable）", async () => {
+  assert.equal(await checkDailyCap({ store: throwingStore }), "unavailable");
 });
 
 test("書き込みの通信が失敗したときは、日次キャップは止め、IP ごとの制限は通す", async () => {
   const store = { getWithMetadata: async () => null, set: () => Promise.reject(new TypeError("fetch failed")) };
-  assert.equal(await dailyCapReached({ store }), true);
+  assert.equal(await checkDailyCap({ store }), "unavailable");
   assert.equal(await ipRateLimited("1.2.3.4", Date.now(), store), false);
 });
 
-test("dailyCapReached: ローカル開発の Blobs 障害だけは通す（false）", async () => {
-  assert.equal(await dailyCapReached({ localDev: true, store: throwingStore }), false);
+test("checkDailyCap: 上限を超えた回数を読めていれば、書き込みの通信が失敗しても limited", async (t) => {
+  const error = t.mock.method(console, "error", () => {});
+  const warn = t.mock.method(console, "warn", () => {});
+  const store = {
+    getWithMetadata: async () => ({ data: { c: 250 }, etag: "x" }),
+    set: () => Promise.reject(new TypeError("fetch failed")),
+  };
+  assert.equal(await checkDailyCap({ store }), "limited");
+  assert.equal(error.mock.callCount(), 0);
+  assert.deepEqual(warn.mock.calls.map((c) => c.arguments), [["[convert] 上限到達後の回数を保存できなかった:", "TypeError"]]);
+});
+
+test("checkDailyCap: ローカル開発の Blobs 障害だけは通す（ok）", async () => {
+  assert.equal(await checkDailyCap({ localDev: true, store: throwingStore }), "ok");
 });
 
 test("ipRateLimited: 競合が続いて保存できなかったときのログに IP アドレスを出さない", async (t) => {

@@ -1,9 +1,11 @@
 // ハンドラの結合テスト。ゲートの順序・短絡と requestIkezu のエラー出し分けを検証する。
 // Anthropic だけ fetch をモック。call() の既定の context は dev。Turnstile の検証は省かれ、Blobs は使えないが通る。
+// 本番の条件で、Blobs の応答まで要るテストは convertInProduction を使う。
 // ※ lib/ 配下に置くことで Netlify の関数検出・バンドル対象から外れる。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import handler, { DAILY_CAP_CODE } from "../convert.mjs";
+import { convertInProduction } from "../../../tests/convert-in-production.mjs";
 
 process.env.ANTHROPIC_API_KEY = "sk-test-dummy"; // 503（キー未設定）を避ける。実際の呼び出しはモック
 
@@ -74,23 +76,28 @@ test("handler: モデル出力が空 → 502「言葉が浮かばへん」", asy
   assert.match(body.error, /浮かばへん/);
 });
 
-test("handler: 日次キャップ到達の 503 は code=daily_cap を持ち、Anthropic を呼ばない", async () => {
-  // 本番で Blobs が使えない → 日次キャップは fail-closed（到達扱い）になる。Turnstile は成功をモック。
-  process.env.TURNSTILE_SECRET = "dummy";
-  let anthropicCalled = false;
-  globalThis.fetch = async (url) => {
-    if (String(url).includes("challenges.cloudflare.com")) return okResponse({ success: true });
-    anthropicCalled = true;
-    throw new Error("呼ばれてはいけない: " + url);
-  };
-  try {
-    const { status, body } = await call(post({ text: "また長居して困る", turnstileToken: "t" }), deployContext("production"));
-    assert.equal(status, 503);
-    assert.equal(body.code, DAILY_CAP_CODE);
-    assert.equal(anthropicCalled, false);
-  } finally {
-    delete process.env.TURNSTILE_SECRET;
-  }
+test("handler: 日次キャップ到達は 503・店じまいの案内・code=daily_cap を返し、Anthropic を呼ばない", async (t) => {
+  t.mock.method(console, "log", () => {});
+  const warn = t.mock.method(console, "warn", () => {});
+  const { response, urls } = await convertInProduction({ usedToday: 250 });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    error: "今日はぎょうさんお越しやして、店じまいどす。また明日おこしやす。",
+    code: DAILY_CAP_CODE,
+  });
+  assert.deepEqual(warn.mock.calls.map((c) => c.arguments), [["[convert] 日次変換上限に到達 — 本日は以降を停止"]]);
+  assert.ok(!urls.some((url) => url.includes("api.anthropic.com")), urls.join());
+});
+
+test("handler: Blobs 障害は 503 で止めるが、案内・識別子・ログを上限到達と分ける（issue #52）", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const error = t.mock.method(console, "error", () => {});
+  const { response, urls } = await convertInProduction({ blobsDown: true });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "ただいま準備中どす。少し待っておくれやす。" });
+  assert.equal(warn.mock.callCount(), 0);
+  assert.match(error.mock.calls.at(-1).arguments[0], /日次キャップ用 Blobs 障害/);
+  assert.ok(!urls.some((url) => url.includes("api.anthropic.com")), urls.join());
 });
 
 test("handler: キー未設定の 503 は daily_cap ではない（案内に誤爆しない）", async () => {
@@ -152,7 +159,7 @@ test("handler: Blobs 障害は dev 以外なら 503 で止め、Anthropic を呼
       for (const [name, context] of NOT_DEV) {
         const { status, body } = await call(post({ text: "本音", turnstileToken: "t" }), context);
         assert.equal(status, 503, `${name} ${env}`);
-        assert.equal(body.code, DAILY_CAP_CODE, `${name} ${env}`);
+        assert.equal(body.code, undefined, `${name} ${env}`);
       }
     });
   } finally {

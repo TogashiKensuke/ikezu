@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanupIpRecords } from "./ip-cleanup.mjs";
-import { dailyCapReached, getRateStore, ipRateLimited, jstDateKey } from "./ratelimit.mjs";
+import { checkDailyCap, getRateStore, ipRateLimited, jstDateKey } from "./ratelimit.mjs";
 
 const NOW = Date.parse("2026-12-24T00:00:00Z");
 const MIN = 60_000;
@@ -68,7 +68,7 @@ async function makeBlobsServer(initial = {}, { beforeFirstPut, putStatus, omitRe
   };
 }
 
-const callDailyCap = (store) => dailyCapReached({ now: NOW, store });
+const callDailyCap = (store) => checkDailyCap({ now: NOW, store });
 
 test("新規の記録は if-none-match、既存の記録は読んだときの ETag を if-match で送る", async () => {
   const server = await makeBlobsServer();
@@ -83,7 +83,7 @@ test("新規の記録は if-none-match、既存の記録は読んだときの ET
 
 test("読んだ後に別の書き込みが入ると 412 になり、読み直した値に加算する", async () => {
   const server = await makeBlobsServer({ [DAY_KEY]: { c: 5 } }, { beforeFirstPut: (write) => write(DAY_KEY, { c: 6 }) });
-  assert.equal(await callDailyCap(server.store), false);
+  assert.equal(await callDailyCap(server.store), "ok");
   assert.deepEqual(server.puts.map(({ ifMatch, status }) => [ifMatch, status]), [['"v1"', 412], ['"v2"', 200]]);
   assert.deepEqual(server.read(DAY_KEY), { c: 7 });
 });
@@ -92,13 +92,13 @@ test("同時に 10 件書き込んでも、1日の回数を取りこぼさない
   const server = await makeBlobsServer({ [DAY_KEY]: { c: 5 } });
   const results = await Promise.all(Array.from({ length: 10 }, () => callDailyCap(server.store)));
   assert.deepEqual(server.read(DAY_KEY), { c: 15 });
-  assert.ok(results.every((limited) => limited === false));
+  assert.ok(results.every((result) => result === "ok"));
 });
 
 test("上限の手前で 10 件が同時に来ても、上限の 250 回までしか通さない", async () => {
   const server = await makeBlobsServer({ [DAY_KEY]: { c: 245 } });
   const results = await Promise.all(Array.from({ length: 10 }, () => callDailyCap(server.store)));
-  assert.equal(results.filter((limited) => !limited).length, 5);
+  assert.equal(results.filter((result) => result === "ok").length, 5);
 });
 
 test("同時に 10 件書き込んでも IP ごとの回数を取りこぼさず、11 件目を止める", async () => {
@@ -122,7 +122,7 @@ test("競合が続くと 10 回で書き込みをあきらめ、最後に読め�
   t.mock.method(Math, "random", () => 0); // 待ち時間を 0 にする
   const warn = t.mock.method(console, "warn", () => {});
   const server = await makeBlobsServer({ [DAY_KEY]: { c: 5 } }, { putStatus: 412 });
-  assert.equal(await callDailyCap(server.store), false);
+  assert.equal(await callDailyCap(server.store), "ok");
   assert.equal(server.puts.length, 10);
   assert.deepEqual(warn.mock.calls.map((c) => c.arguments), [["[convert] 競合が続き、回数を保存できなかった: day"]]);
 });
@@ -130,7 +130,7 @@ test("競合が続くと 10 回で書き込みをあきらめ、最後に読め�
 test("書き込みが拒否されたときも通し、種類だけを警告に出す（オーナー決定）", async (t) => {
   const warn = t.mock.method(console, "warn", () => {});
   const { store } = await makeBlobsServer({}, { putStatus: 403 });
-  assert.equal(await callDailyCap(store), false);
+  assert.equal(await callDailyCap(store), "ok");
   assert.equal(await ipRateLimited(IP, NOW, store), false);
   assert.deepEqual(
     warn.mock.calls.map((c) => c.arguments),
@@ -141,7 +141,7 @@ test("書き込みが拒否されたときも通し、種類だけを警告に�
 test("読み込みの応答に ETag が無ければ、条件なしで書いて数える", async (t) => {
   const warn = t.mock.method(console, "warn", () => {});
   const server = await makeBlobsServer({ [DAY_KEY]: { c: 5 } }, { omitReadEtag: true });
-  assert.equal(await callDailyCap(server.store), false);
+  assert.equal(await callDailyCap(server.store), "ok");
   assert.deepEqual(server.puts, [{ ifMatch: undefined, ifNoneMatch: undefined, status: 200 }]);
   assert.deepEqual(server.read(DAY_KEY), { c: 6 });
   assert.match(warn.mock.calls[0].arguments[0], /読み込みの応答に ETag が無く.*: day$/);
@@ -150,7 +150,7 @@ test("読み込みの応答に ETag が無ければ、条件なしで書いて�
 test("条件なしの書き込みを拒否されたときも通し、警告を出す（オーナー決定）", async (t) => {
   const warn = t.mock.method(console, "warn", () => {});
   const server = await makeBlobsServer({ [DAY_KEY]: { c: 5 } }, { omitReadEtag: true, putStatus: 403 });
-  assert.equal(await callDailyCap(server.store), false);
+  assert.equal(await callDailyCap(server.store), "ok");
   assert.equal(warn.mock.calls.at(-1).arguments[0], "[convert] 書き込みを拒否され、回数を保存できなかった: day");
 });
 
@@ -168,7 +168,7 @@ test("変換のたびに日付と回数だけをログに出し、書き込み�
 
 test("上限を超えていれば、競合しても再試行せずに止める", async () => {
   const server = await makeBlobsServer({ [DAY_KEY]: { c: 250 } }, { putStatus: 412 });
-  assert.equal(await callDailyCap(server.store), true);
+  assert.equal(await callDailyCap(server.store), "limited");
   assert.equal(server.puts.length, 1);
 });
 

@@ -59,8 +59,8 @@ reviewer + devil 一致の結論: **現状はコストドレインをほぼ防�
 - ✅ **(A) Turnstile を fail-closed 化**（実装済み）: `TURNSTILE_SECRET` 未設定なら 403。通すのはローカル開発だけ（下記「環境の判定」）。
   fail-open だった穴を塞いだ。**本番 sitekey/secret の実投入も必須**。
 - ✅ **(B) グローバル・サーキットブレーカー（実装済み・2026-05-26／Netlify Blobs 採用）**: 状態を
-  全インスタンス共有の Netlify Blobs に置く2層構成（`convert.mjs` の `evaluateIpWindow`／`evaluateDailyCap` ＋
-  I/O ラッパ `ipRateLimited`／`dailyCapReached`）。
+  全インスタンス共有の Netlify Blobs に置く2層構成（`lib/ratelimit.mjs` の `evaluateIpWindow`／`evaluateDailyCap` ＋
+  I/O ラッパ `ipRateLimited`／`checkDailyCap`）。
   - **IPごと**（`ip:<IP>`・既定 10分/10回・env `IKEZU_IP_MAX`・`IKEZU_IP_WINDOW_MIN`）＝公平性・素人連打よけ。429。
   - **全体日次キャップ**（`day:<UTC日付>`・既定 250回/日・env `IKEZU_DAILY_CAP`）＝**お金の天井**。
     Anthropic を呼ぶ直前に加算・判定し、超過で 503。IP ローテ・分散・バズでも必ず止まる。
@@ -84,6 +84,8 @@ reviewer + devil 一致の結論: **現状はコストドレインをほぼ防�
       - 競合（412）以外の理由で書き込みが拒否された（403・500 など）。条件付きの `set` はこれを成功として返すので、応答に ETag が無いことで見分ける（本番の応答では未確認）。
   - **fail 挙動を層別に分離（参謀レビュー反映）**: 日次キャップ（お金の天井）は Blobs 障害時 **fail-CLOSED**
     （支出保護を最優先する方針と整合。通すのはローカル開発だけ＝下記「環境の判定」）。IPごと（公平性目的）は **fail-open**（正規ユーザーを巻き込まない）。
+    障害で止めたときは、上限到達とは別の案内を返す（識別子なしの 503。すぐ直り得るのに「また明日」と帰さないため・issue #52）。
+    設定の不備など長引く障害でも同じ案内になり、直るかは人が気づくかどうかによる。
   - **IPv6 は先頭4グループ（≒/64）に丸めてキー化**（`ipBucket`）。完全アドレスだと 1 ユーザーが /64 内に
     無限のアドレスを持てて IP 制限が無意味化するため。
   - **日次リセットは JST 0時**（`jstDateKey`）。UTC（≒9時 JST）だと日本の夜ピークで枯れやすいため修正。
