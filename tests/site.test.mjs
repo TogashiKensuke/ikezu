@@ -296,6 +296,30 @@ test("本文の「参考[n]」（英語ページは [n]）は参考文献リス�
   }
 });
 
+test("サイト内リンクの # の先は、リンク先のページに実在する", () => {
+  for (const p of htmlPages()) {
+    for (const [, url, id] of p.content.matchAll(/href="(\/[^"#]*)#([^"]+)"/g)) {
+      assert.ok(page(url)?.content.includes(` id="${id}"`), `${p.url} → ${url}#${id}`);
+    }
+  }
+});
+
+test("プライバシーポリシーの英語の要約は、日本語版が正本だと書き、本文と同じ更新日を示す", () => {
+  const html = page("/privacy.html").content;
+  const [body, summary] = html.split('<section id="english-summary" lang="en">');
+  assert.ok(summary, "英語の要約が無い");
+  assert.ok(summary.includes("The Japanese version is the official text."));
+  const updated = attr(body, /最終更新日：(\d{4}-\d{2}-\d{2})/);
+  assert.equal(attr(summary, /last updated (\d{4}-\d{2}-\d{2})/), updated);
+});
+
+test("英語ページのフッターだけが、プライバシーポリシーの英語の要約へ直接リンクする", () => {
+  for (const p of htmlPages().filter((p) => p.url !== "/privacy.html")) {
+    const href = p.url === "/en/" ? "/privacy.html#english-summary" : "/privacy.html";
+    assert.ok(p.content.includes(`<a class="footer-link" href="${href}">`), p.url);
+  }
+});
+
 test("ページ内の項目アンカー（id）は重複しない", () => {
   for (const p of htmlPages()) {
     const ids = [...p.content.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);

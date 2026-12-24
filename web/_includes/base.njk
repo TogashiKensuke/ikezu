@@ -11,6 +11,7 @@
                     （キーは ads.js の ADSENSE_UNITS。result はトップ専用。article はどのページでも使える）
     frameClass    … <main class="frame"> に足すクラス（読み物ページは prose）
   ブロック: head（追加の head 要素）/ main（本文）/ footerNotes（ページ固有の注意書き。全ページ共通の注意書きの後ろに出る）/ scripts（追加スクリプト）
+  フッターのナビは nav.json の全項目。項目の anchor（任意・言語別）は、その言語のページから開くときだけリンク先の末尾に付く（# も含めて書く。article.njk の「あわせて読みたい」では使わない）
   子のブロックの中で使える変数: pageLang（ページの言語）/ t（locales.mjs のその言語の文言）
 -#}
 {%- set pageLang = lang or "ja" -%}
@@ -75,7 +76,7 @@
       {% block footerNotes %}{% endblock %}
       <nav class="site-nav" aria-label="{{ t.siteNavLabel }}">
         {%- for item in nav %}{% if item.url != page.url %}
-        <a class="footer-link" href="{{ item.url }}">{{ item.label[pageLang] }}</a>
+        <a class="footer-link" href="{{ item.url }}{{ item.anchor[pageLang] }}">{{ item.label[pageLang] }}</a>
         {%- endif %}{% endfor %}
       </nav>
       <p class="publisher">{{ t.publisherPrefix }}<a class="footer-link" href="{{ site.publisherUrl }}">{{ t.publisher }}</a></p>

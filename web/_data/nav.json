@@ -5,6 +5,6 @@
   { "url": "/ikezu-towa/", "label": { "ja": "「いけず」とは？", "en": "What is ikezu? (Japanese)" }, "related": true },
   { "url": "/quiz/", "label": { "ja": "京都弁の本音クイズ", "en": "Hidden-meaning quiz (Japanese)" }, "related": true },
   { "url": "/card/", "label": { "ja": "京都弁フレーズカード", "en": "Kyoto phrase cards (Japanese)" }, "related": true },
-  { "url": "/en/", "label": { "ja": "Kyoto’s Art of the Polite Insult（英語）", "en": "Kyoto’s Art of the Polite Insult" }, "related": true },
-  { "url": "/privacy.html", "label": { "ja": "プライバシーポリシー", "en": "Privacy policy (Japanese)" } }
+  { "url": "/en/", "label": { "ja": "Kyoto’s Art of the Second Meaning（英語）", "en": "Kyoto’s Art of the Second Meaning" }, "related": true },
+  { "url": "/privacy.html", "label": { "ja": "プライバシーポリシー", "en": "Privacy policy (English summary)" }, "anchor": { "en": "#english-summary" } }
 ]
