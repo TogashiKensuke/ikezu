@@ -10,10 +10,9 @@ import { isAllowedOrigin, clientIp, isLocalDev, verifyTurnstile } from "./lib/se
 import { ipRateLimited, checkDailyCap } from "./lib/ratelimit.mjs";
 import { requestIkezu } from "./lib/anthropic.mjs";
 
-// 日次キャップ到達を他の 503（PREPARING_MESSAGE）と見分けるための識別子。フロント web/public/convert-error.mjs と同期。
-export const DAILY_CAP_CODE = "daily_cap";
-
-const PREPARING_MESSAGE = "ただいま準備中どす。少し待っておくれやす。";
+// 変換を止めた 503 の理由を画面が見分けるための識別子。フロント web/public/convert-error.mjs と同期。
+export const DAILY_CAP_CODE = "daily_cap"; // 日次キャップ到達
+export const UNAVAILABLE_CODE = "unavailable"; // Blobs 障害か API キー未設定。どちらかは応答に出さず、関数のログで見分ける
 
 function json(obj, status) {
   return new Response(JSON.stringify(obj), {
@@ -24,6 +23,8 @@ function json(obj, status) {
     },
   });
 }
+
+const unavailableResponse = () => json({ error: "ただいま準備中どす。少し待っておくれやす。", code: UNAVAILABLE_CODE }, 503);
 
 export default async (req, context) => {
   // 同一オリジン専用。クロスオリジン利用は想定せず、プリフライト(OPTIONS)も扱わない。
@@ -53,7 +54,7 @@ export default async (req, context) => {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     console.error("[convert] ANTHROPIC_API_KEY 未設定");
-    return json({ error: PREPARING_MESSAGE }, 503);
+    return unavailableResponse();
   }
 
   // 全体の日次キャップ（課金が発生し得る Anthropic 呼び出しの直前で予約加算。お金の天井）。
@@ -62,7 +63,7 @@ export default async (req, context) => {
     console.warn("[convert] 日次変換上限に到達 — 本日は以降を停止");
     return json({ error: "今日はぎょうさんお越しやして、店じまいどす。また明日おこしやす。", code: DAILY_CAP_CODE }, 503);
   }
-  if (dailyCap !== "ok") return json({ error: PREPARING_MESSAGE }, 503); // 障害。原因のログは checkDailyCap が出す
+  if (dailyCap !== "ok") return unavailableResponse(); // 障害。原因のログは checkDailyCap が出す
 
   const result = await requestIkezu(v.text, apiKey);
   if (!result.ok) {

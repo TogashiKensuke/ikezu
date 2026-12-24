@@ -56,9 +56,10 @@ ads: true
 
     <div class="err" id="err" role="alert" aria-live="assertive"></div>
 
-    <!-- 日次変換上限に達したときだけ app.js が表示（issue #20）。API を使わない既存ページへ案内する -->
+    <!-- 日次変換上限に達したとき（issue #20）と、障害などで変換を止めたとき（issue #56）だけ app.js が表示。API を使わない既存ページへ案内する。
+         capreached は上限のときだけ出す。障害のときの文は、上の err に出る -->
     <div class="capnotice" id="capnotice" role="status" hidden>
-      <p>本日の変換上限に達しました。今日はぎょうさんお越しやして、店じまいどす。明日またお試しください。</p>
+      <p id="capreached">本日の変換上限に達しました。今日はぎょうさんお越しやして、店じまいどす。明日またお試しください。</p>
       <p>変換のいらん読みもの・遊びなら、まだご案内できますえ。上の例文ボタンも、このままお使いいただけます。</p>
       <nav class="next-links" aria-label="変換なしで楽しめるページ">
         <a class="main" href="/reibun/">シーン別の例文集</a>

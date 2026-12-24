@@ -2,7 +2,7 @@
 import { test, mock, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { DAILY_CAP_CODE, convertErrorMessage } from "../web/public/convert-error.mjs";
+import { DAILY_CAP_CODE, UNAVAILABLE_CODE, convertErrorMessage } from "../web/public/convert-error.mjs";
 import { PRESETS } from "../web/public/presets.mjs";
 import { convertInProduction } from "./convert-in-production.mjs";
 
@@ -128,10 +128,18 @@ for (const [name, reply, message] of [
   });
 }
 
-// 応答は本物の関数に作らせ、関数と画面のつながりまで確かめる（issue #52）
+// 応答は本物の関数に作らせ、関数と画面のつながりまで確かめる（issue #52・#56）
+// events は gtag に渡した引数のすべて。イベント名のほかに何も送っていないことも、これで確かめる
+const UNAVAILABLE_SCREEN = {
+  err: "ただいま準備中どす。少し待っておくれやす。",
+  capnoticeHidden: false,
+  capreachedHidden: true,
+  events: [["event", "convert_unavailable"]],
+};
 for (const [name, situation, expected] of [
-  ["上限到達", { usedToday: 250 }, { err: "", capnoticeHidden: false, events: [["event", "convert_daily_cap"]] }],
-  ["Blobs 障害", { blobsDown: true }, { err: "ただいま準備中どす。少し待っておくれやす。", capnoticeHidden: true, events: [] }],
+  ["上限到達", { usedToday: 250 }, { err: "", capnoticeHidden: false, capreachedHidden: false, events: [["event", "convert_daily_cap"]] }],
+  ["Blobs 障害", { blobsDown: true }, UNAVAILABLE_SCREEN],
+  ["API キー未設定", { apiKeyMissing: true }, UNAVAILABLE_SCREEN],
 ]) {
   test(`${name}で止まったとき、画面の案内と計測が状況に合う`, async () => {
     for (const method of ["log", "warn"]) mock.method(console, method, () => {});
@@ -139,10 +147,30 @@ for (const [name, situation, expected] of [
     const events = [];
     window.gtag = (...args) => events.push(args);
     await convertWith(() => response);
-    assert.deepEqual({ err: $("err").textContent, capnoticeHidden: $("capnotice").hidden, events }, expected);
+    const screen = {
+      err: $("err").textContent,
+      capnoticeHidden: $("capnotice").hidden,
+      capreachedHidden: $("capreached").hidden,
+      events,
+    };
+    assert.deepEqual(screen, expected);
     assert.equal($("btn").disabled, false);
+
+    await convertWith(json({ ikezu: "ええ時計してはりますなぁ。" }, 200));
+    assert.equal($("err").textContent, "");
+    assert.equal($("capnotice").hidden, true, "変換できたのに、止まったときの案内が残っている");
   });
 }
+
+test("障害と上限が続けて起きても、案内は後のほうに合う", async () => {
+  await convertWith(json({ error: "準備中どす。", code: UNAVAILABLE_CODE }, 503));
+  await convertWith(json({ error: "店じまいどす。", code: DAILY_CAP_CODE }, 503));
+  assert.equal($("err").textContent, "");
+  assert.equal($("capreached").hidden, false);
+  await convertWith(json({ error: "準備中どす。", code: UNAVAILABLE_CODE }, 503));
+  assert.equal($("err").textContent, "準備中どす。");
+  assert.equal($("capreached").hidden, true);
+});
 
 test("例文の本音は、上限到達後でも API と Turnstile を使わずに答え、convert とは別に数える", async () => {
   await convertWith(json({ error: "店じまいどす。", code: DAILY_CAP_CODE }, 503));

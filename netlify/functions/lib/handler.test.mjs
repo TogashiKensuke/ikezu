@@ -4,7 +4,7 @@
 // ※ lib/ 配下に置くことで Netlify の関数検出・バンドル対象から外れる。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import handler, { DAILY_CAP_CODE } from "../convert.mjs";
+import handler, { DAILY_CAP_CODE, UNAVAILABLE_CODE } from "../convert.mjs";
 import { convertInProduction } from "../../../tests/convert-in-production.mjs";
 
 process.env.ANTHROPIC_API_KEY = "sk-test-dummy"; // 503（キー未設定）を避ける。実際の呼び出しはモック
@@ -89,27 +89,27 @@ test("handler: 日次キャップ到達は 503・店じまいの案内・code=da
   assert.ok(!urls.some((url) => url.includes("api.anthropic.com")), urls.join());
 });
 
+// 応答はこの 2 項目だけ。止まった原因が分かる項目を足さない（issue #56）
+const UNAVAILABLE_BODY = { error: "ただいま準備中どす。少し待っておくれやす。", code: UNAVAILABLE_CODE };
+
 test("handler: Blobs 障害は 503 で止めるが、案内・識別子・ログを上限到達と分ける（issue #52）", async (t) => {
   const warn = t.mock.method(console, "warn", () => {});
   const error = t.mock.method(console, "error", () => {});
   const { response, urls } = await convertInProduction({ blobsDown: true });
   assert.equal(response.status, 503);
-  assert.deepEqual(await response.json(), { error: "ただいま準備中どす。少し待っておくれやす。" });
+  assert.deepEqual(await response.json(), UNAVAILABLE_BODY);
   assert.equal(warn.mock.callCount(), 0);
   assert.match(error.mock.calls.at(-1).arguments[0], /日次キャップ用 Blobs 障害/);
   assert.ok(!urls.some((url) => url.includes("api.anthropic.com")), urls.join());
 });
 
-test("handler: キー未設定の 503 は daily_cap ではない（案内に誤爆しない）", async () => {
-  const saved = process.env.ANTHROPIC_API_KEY;
-  delete process.env.ANTHROPIC_API_KEY;
-  try {
-    const { status, body } = await call(post({ text: "また長居して困る" }));
-    assert.equal(status, 503);
-    assert.equal(body.code, undefined);
-  } finally {
-    process.env.ANTHROPIC_API_KEY = saved;
-  }
+test("handler: キー未設定の 503 は Blobs 障害と同じ応答で、Anthropic を呼ばない（issue #56）", async (t) => {
+  const error = t.mock.method(console, "error", () => {});
+  const { response, urls } = await convertInProduction({ apiKeyMissing: true });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), UNAVAILABLE_BODY);
+  assert.match(error.mock.calls.at(-1).arguments[0], /ANTHROPIC_API_KEY 未設定/); // 応答が同じなので、原因はログでしか分からない
+  assert.ok(!urls.some((url) => url.includes("api.anthropic.com")), urls.join());
 });
 
 // ── 環境の判定（issue #43）: 鍵なし・Blobs 障害で通すのは dev だけ。process.env.CONTEXT は結果に影響しない ──
@@ -159,7 +159,7 @@ test("handler: Blobs 障害は dev 以外なら 503 で止め、Anthropic を呼
       for (const [name, context] of NOT_DEV) {
         const { status, body } = await call(post({ text: "本音", turnstileToken: "t" }), context);
         assert.equal(status, 503, `${name} ${env}`);
-        assert.equal(body.code, undefined, `${name} ${env}`);
+        assert.equal(body.code, UNAVAILABLE_CODE, `${name} ${env}`);
       }
     });
   } finally {

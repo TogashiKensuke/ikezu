@@ -5,7 +5,7 @@
 // ※ 両方そろって初めて有効。片方だけだと正規ユーザーが弾かれる。空なら Turnstile 無効（開発状態）。
 const TURNSTILE_SITEKEY = "0x4AAAAAADXBX8lG3dzLOLlg"; // 本番 sitekey（公開可・ikezu.gatowostudio.com）
 
-import { convertErrorMessage, isDailyCapResponse } from "/convert-error.mjs";
+import { convertErrorMessage, isDailyCapResponse, isUnavailableResponse } from "/convert-error.mjs";
 import { PRESETS, presetAnswer } from "/presets.mjs";
 import { loadCardFonts, shareResultCard } from "/result-card.mjs";
 import { IMAGE_ERROR, SITE_URL } from "/share-image.js";
@@ -84,6 +84,11 @@ function showResult(honne, ikezu) {
   $("result").classList.add("show");
   loadCardFonts(honne, ikezu); // 画像シェアの準備（待たない）
 }
+// 変換を止めているときの、変換を使わないページへの案内。上限到達の文は、上限のときだけ添える
+function showStoppedNotice({ capReached }) {
+  $("capreached").hidden = !capReached;
+  $("capnotice").hidden = false;
+}
 async function convert() {
   const text = $("input").value.trim();
   if (!text || busy) return;
@@ -126,9 +131,14 @@ async function convert() {
     data = JSON.parse(body);
     if (isDailyCapResponse(res.status, data)) {
       // 日次上限到達: エラー文ではなく、API を使わない既存ページへの案内を出す（計測は回数のみ）
-      $("capnotice").hidden = false;
+      showStoppedNotice({ capReached: true });
       trackEvent("convert_daily_cap");
       return;
+    }
+    if (isUnavailableResponse(res.status, data)) {
+      // 障害などで停止中: ここでは案内だけを出す。「準備中」の文は下の catch で出すので return しない（計測は回数のみ）
+      showStoppedNotice({ capReached: false });
+      trackEvent("convert_unavailable");
     }
     if (!res.ok || !data?.ikezu) throw new Error(`変換結果が無い応答（HTTP ${res.status}）`);
     showResult(text, data.ikezu);
