@@ -7,6 +7,7 @@ import { readFile, access } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import Eleventy from "@11ty/eleventy";
 import { isoDate } from "../eleventy.config.mjs";
+import locales from "../web/_data/locales.mjs";
 
 const root = (rel) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
 const readJson = async (rel) => JSON.parse(await readFile(root(rel), "utf8"));
@@ -18,6 +19,7 @@ const htmlPages = () => pages.filter((p) => p.url.endsWith("/") || p.url.endsWit
 const isNoindex = (html) => html.includes('<meta name="robots" content="noindex" />');
 const withoutComments = (html) => html.replace(/<!--[\s\S]*?-->/g, "");
 const attr = (html, re) => html.match(re)?.[1];
+const langOf = (html) => attr(html, /<html lang="([^"]*)">/);
 // コンテンツページ＝トップ・プライバシーポリシー以外のインデックス対象ページ（辞典・例文・コラム）
 const contentPages = () => htmlPages().filter((p) => !isNoindex(p.content) && !["/", "/privacy.html"].includes(p.url));
 // フレーズカードのシーン別ページ（/card/<scene>/）。上限の数え方だけ別扱い（ADR-0004）。ほかの検査は通常のコンテンツページと同じ
@@ -67,7 +69,16 @@ test("全 HTML ページで、?q= を URL から外すスクリプトが ga.js �
 
 test("娯楽・ジョークのサイトである旨の注意書きが、全ページのフッターと記事ページの冒頭に出る", () => {
   assert.ok(site.disclaimer, "site.json の disclaimer が空");
-  const shown = (html, cls) => new RegExp(`class="${cls}">[^<]*${site.disclaimer}`).test(html);
+  // 注意書きは、そのページの言語で出す（issue #42）。ここに無い言語のページは落とす。
+  // 英語の文は、意図せず変わったら気づけるように locales.mjs を参照せず直接書く
+  const disclaimers = {
+    ja: site.disclaimer,
+    en: "This is a humor site that plays with the popular image of Kyoto’s “ikezu.” It is not a guide to how people in Kyoto actually talk.",
+  };
+  const shown = (html, cls) => {
+    const disclaimer = disclaimers[langOf(html)];
+    return Boolean(disclaimer) && new RegExp(`class="${cls}">[^<]*${disclaimer}`).test(html);
+  };
   for (const p of htmlPages()) assert.ok(shown(p.content, "disclaimer"), p.url);
   for (const p of contentPages()) assert.ok(shown(p.content, "article-disclaimer"), p.url);
 });
@@ -102,6 +113,71 @@ test("JSON-LD は正しい JSON で、description が meta description と一致
     const meta = decodeEntities(attr(p.content, /<meta name="description" content="([^"]*)"/));
     assert.equal(json.description, meta, p.url);
   }
+});
+
+test("英語ページ（/en/）だけが lang=en で、ほかのページは lang=ja のまま。構造化データの言語と運営者名もそろう", () => {
+  assert.ok(page("/en/"), "/en/ が生成されていない");
+  for (const p of htmlPages()) {
+    const lang = p.url === "/en/" ? "en" : "ja";
+    assert.equal(langOf(p.content), lang, p.url);
+    const raw = attr(p.content, JSON_LD);
+    if (!raw || p.url === "/") continue; // トップは WebApplication（index.njk が自前で持つ）
+    const json = JSON.parse(raw);
+    assert.equal(json.inLanguage, lang, p.url);
+    assert.equal(json.publisher.name, lang === "en" ? "Gatowo Studio" : site.publisher, p.url);
+  }
+});
+
+test("日本語ページの共通部分は日本語の文言と OGP 画像のまま", () => {
+  const html = page("/jiten/").content;
+  for (const part of ['<p class="meta">公開 <time', "<h2>あわせて読みたい</h2>", 'aria-label="サイト内リンク"', "運営：<a", '<p class="disclaimer">※ ',
+                      `<meta property="og:image" content="${site.url}/ogp.png"`, `<meta property="og:image:alt" content="${site.name}"`]) {
+    assert.ok(html.includes(part), part);
+  }
+  assert.equal(locales.ja.updatedLabel, " ／ 更新"); // 更新日のある記事がまだ無く、ページには出ていない
+});
+
+test("共通の文言とナビのラベルは、全言語でそろっていて空が無い（欠けると文字の無いリンクや見出しが出る）", async () => {
+  const languages = Object.keys(locales);
+  for (const lang of languages) {
+    assert.deepEqual(Object.keys(locales[lang]).sort(), Object.keys(locales.ja).sort(), lang);
+    for (const [key, value] of Object.entries(locales[lang])) assert.ok(value?.trim(), `${lang} の ${key} が空`);
+  }
+  for (const item of await readJson("web/_data/nav.json")) {
+    for (const lang of languages) assert.ok(item.label[lang]?.trim(), `${item.url} の ${lang} のラベルが空`);
+  }
+});
+
+test("英語ページは canonical・OGP 画像・sitemap が自分の URL を指し、共通部分に日本語の文言が残らない", async () => {
+  const html = page("/en/").content;
+  assert.equal(attr(html, /<link rel="canonical" href="([^"]*)"/), `${site.url}/en/`);
+  assert.ok(page("/sitemap.xml").content.includes(`<loc>${site.url}/en/</loc>`));
+  assert.equal(attr(html, /<meta property="og:image" content="([^"]*)"/), site.url + locales.en.ogImage);
+  await assert.doesNotReject(access(root(`web/public${locales.en.ogImage}`)), "英語の OGP 画像が公開されない");
+  assert.ok(!html.includes("hreflang"), "対になる日本語ページが無いので hreflang は付けない");
+  // 日本語を出してよいのは、lang="ja" などを付けた語句・リンク先の URL・<script> の中だけ
+  const visible = withoutComments(html)
+    .replace(/<script[\s\S]*?<\/script>/g, "")
+    .replace(/<(\w+) lang="(?:ja|zh-Hans)">[\s\S]*?<\/\1>/g, "")
+    .replace(/<a href="https?:[^"]*">https?:[^<]*<\/a>/g, "");
+  assert.deepEqual(visible.match(/[\u3040-\u30ff\u4e00-\u9fff]+/g), null);
+});
+
+test("英語ページの例文は 10 件で、全項目がそろい、日本語は一覧・例文集にある言い回しと一致する", async () => {
+  const { classics, originals } = await readPageData("en");
+  // 本文と見出しに件数（ten / Six / Four）を書いている
+  assert.deepEqual([classics.length, originals.length], [6, 4]);
+  const items = [...classics, ...originals];
+  const keys = ["id", "honne", "ikezu", "romaji", "literal", "hidden", "note"];
+  assertFilled(items, keys, "英語ページの例文");
+  const html = page("/en/").content;
+  for (const item of items) for (const key of keys) assert.ok(html.includes(item[key]), `${item.id} の ${key} が表示されない`);
+  const { entries } = await readPageData("jiten");
+  const { scenes } = await readPageData("reibun");
+  const told = entries.map((e) => e.phrase);
+  const ours = scenes.flatMap((s) => s.examples.map((e) => e.ikezu));
+  for (const item of classics) assert.ok(told.includes(item.ikezu), `/jiten/ に無い: ${item.ikezu}`);
+  for (const item of originals) assert.ok(ours.includes(item.ikezu), `/reibun/ に無い: ${item.ikezu}`);
 });
 
 test("sitemap はインデックス対象のページだけを載せ、robots.txt が sitemap を指す", () => {
@@ -209,13 +285,38 @@ test("シーン別いけず例文集のデータは全項目そろっていて�
   assert.equal(rendered.length, examples.length);
 });
 
-test("本文の「参考[n]」は参考文献リストの範囲内の番号を指す", () => {
+test("本文の「参考[n]」（英語ページは [n]）は参考文献リストの範囲内の番号を指す", () => {
   for (const p of contentPages()) {
-    const cited = [...p.content.matchAll(/参考\[(\d+)\]/g)].map((m) => Number(m[1]));
+    const citation = langOf(p.content) === "en" ? /\[(\d+)\]/g : /参考\[(\d+)\]/g;
+    const cited = [...p.content.matchAll(citation)].map((m) => Number(m[1]));
     if (cited.length === 0) continue;
     const refs = p.content.match(/<ol class="refs">([\s\S]*?)<\/ol>/)?.[1] ?? "";
     const count = (refs.match(/<li>/g) ?? []).length;
     assert.ok(Math.max(...cited) <= count, `${p.url}: 参考[${Math.max(...cited)}] に対して参考文献が ${count} 件`);
+  }
+});
+
+test("サイト内リンクの # の先は、リンク先のページに実在する", () => {
+  for (const p of htmlPages()) {
+    for (const [, url, id] of p.content.matchAll(/href="(\/[^"#]*)#([^"]+)"/g)) {
+      assert.ok(page(url)?.content.includes(` id="${id}"`), `${p.url} → ${url}#${id}`);
+    }
+  }
+});
+
+test("プライバシーポリシーの英語の要約は、日本語版が正本だと書き、本文と同じ更新日を示す", () => {
+  const html = page("/privacy.html").content;
+  const [body, summary] = html.split('<section id="english-summary" lang="en">');
+  assert.ok(summary, "英語の要約が無い");
+  assert.ok(summary.includes("The Japanese version is the official text."));
+  const updated = attr(body, /最終更新日：(\d{4}-\d{2}-\d{2})/);
+  assert.equal(attr(summary, /last updated (\d{4}-\d{2}-\d{2})/), updated);
+});
+
+test("英語ページのフッターだけが、プライバシーポリシーの英語の要約へ直接リンクする", () => {
+  for (const p of htmlPages().filter((p) => p.url !== "/privacy.html")) {
+    const href = p.url === "/en/" ? "/privacy.html#english-summary" : "/privacy.html";
+    assert.ok(p.content.includes(`<a class="footer-link" href="${href}">`), p.url);
   }
 });
 

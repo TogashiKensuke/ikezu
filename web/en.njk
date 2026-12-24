@@ -1,0 +1,67 @@
+---
+lang: en
+title: Kyoto’s Art of the Second Meaning
+fullTitle: "Kyoto’s Art of the Second Meaning: 10 Ikezu Phrases Decoded"
+description: "In Kyoto, the story goes, a compliment on your watch can mean it’s time to leave. Ten examples of ikezu, courteous words with a second message, translated and decoded."
+ogDescription: "“What a nice watch you’re wearing.” Ten courteous Kyoto-style lines, and what they are really saying."
+lead: "“What a nice watch you’re wearing.” In Kyoto, the story goes, that may not be about your watch. Here are ten beautifully courteous lines, with the second message underneath each one."
+published: 2026-12-24
+updated: 2026-12-24
+ads: true
+---
+{% extends "article.njk" %}
+{% from "macros.njk" import decodedPhrase %}
+{#- 海外の反応を見るための英語ページ（issue #42）。対になる日本語ページは無いので hreflang は付けない。
+    題名を変えたら nav.json と docs/ogp-template.html も直し、web/public/ogp-en.png を作り直して枠に収まるか目で確かめる。
+    例文は隣の en.11tydata.json。日本語は /jiten/（よく語られる定番）と /reibun/（当サイトの作例）から取り、1 枚の中で節を分ける
+    （ADR-0004 の「事実と作例はページごと分ける」の例外。理由は ADR に書いた）。
+    事実の記述は末尾の Sources に基づく。出典の無い断定を足さないこと。 -#}
+
+{% block body %}
+      <h2>What is ikezu?</h2>
+      <p><i>Ikezu</i> (<span lang="ja">いけず</span>, “ee-keh-zoo”) is a word from the Kansai region of western Japan. A standard Japanese dictionary defines it as being mean-spirited [1]. On this site we use it for something narrower and more fun: a remark that is polite on the surface, often a compliment, with another message tucked underneath.</p>
+      <p>Nothing rude is ever said out loud. That is where the craft lies. Akira Sasaki, head of a Kyoto sake brewery, told a Japanese magazine that from a Kyoto point of view this is a social skill, born of consideration for the other person. In effect, it says: please read between the lines [2]. That is one explanation among several, not a settled fact.</p>
+
+      <h2>Six classics, decoded</h2>
+      <p>These lines come up again and again when people in Japan talk about ikezu. Enjoy them as folklore, exaggeration included. They are not a field guide to real conversations.</p>
+      {%- for item in classics %}
+      {{ decodedPhrase(item) }}
+      {%- endfor %}
+
+      <div class="ad-zone" data-ad-unit="article"></div>
+
+      <h2>Four of our own</h2>
+      <p>These are not traditional sayings. We wrote them for this site as wordplay, putting everyday annoyances into the same style.</p>
+      {%- for item in originals %}
+      {{ decodedPhrase(item) }}
+      {%- endfor %}
+
+      <h2>Do people in Kyoto really say this?</h2>
+      <p>Take the most famous line, the offer of <i>bubuzuke</i>. It is the subject of a traditional comic story, <i>Kyō no Chazuke</i>. A visitor from Osaka, determined to take the polite hint at face value, gets his bowl of rice and angles for a second [3]. As for real life, a column in South Korea’s <i>Asia Business Daily</i> reports that some people from Kyoto have protested that they have never said such a thing, or even heard it [4].</p>
+      <p>So if someone in Kyoto admires your watch, they may simply like your watch.</p>
+
+      <h2>You may know a cousin of ikezu</h2>
+      <p>Kyoto has no monopoly on the courteous jab.</p>
+      <ul>
+        <li><strong>Britain, “With the greatest respect”:</strong> in a 2019 YouGov survey, 68% of Britons took it to mean “I think you are an idiot.” Only 40% of Americans did [5].</li>
+        <li><strong>The American South, “Bless your heart”:</strong> it can be real sympathy or a put-down, depending on context and tone [6].</li>
+        <li><strong>China, <i lang="zh-Latn">yīnyáng guàiqì</i> (<span lang="zh-Hans">阴阳怪气</span>):</strong> a style that looks positive and kind while carrying satire, discontent, or even anger [7].</li>
+      </ul>
+{% endblock %}
+
+{% block converterLink %}
+      <p>The rest of this site is in Japanese. Its main feature, the <a href="/">Ikezu Henkanjo</a> (“ikezu converter”), turns a blunt thought into a Kyoto-style line. It is made for Japanese only, and there is no English version.</p>
+{% endblock %}
+
+{% block references %}
+      <h2>Sources</h2>
+      <ol class="refs">
+        <li>“Ikezu,” <i>Digital Daijisen</i> (Shogakukan), via Kotobank (in Japanese). <a href="https://kotobank.jp/word/%E3%81%84%E3%81%91%E3%81%9A-428846">https://kotobank.jp/word/いけず-428846</a></li>
+        <li><i>Shūkan Gendai</i>, March 21, 2016 (in Japanese; our paraphrase). <a href="https://gendai.media/articles/-/48198">https://gendai.media/articles/-/48198</a></li>
+        <li>“Kyō no Chazuke,” Japanese Wikipedia (in Japanese). <a href="https://ja.wikipedia.org/wiki/%E4%BA%AC%E3%81%AE%E8%8C%B6%E6%BC%AC%E3%81%91">https://ja.wikipedia.org/wiki/京の茶漬け</a></li>
+        <li>Jeon Jinyoung, <i>Asia Business Daily</i>, August 16, 2026. <a href="https://view.asiae.co.kr/en/article/2026081317482013542">https://view.asiae.co.kr/en/article/2026081317482013542</a></li>
+        <li>Matthew Smith, YouGov, January 11, 2019. <a href="https://yougov.com/en-gb/articles/22271-half-americans-wouldnt-be-able-tell-british-person">https://yougov.com/en-gb/articles/22271-half-americans-wouldnt-be-able-tell-british-person</a></li>
+        <li>“Bless your heart,” Wikipedia. <a href="https://en.wikipedia.org/wiki/Bless_your_heart">https://en.wikipedia.org/wiki/Bless_your_heart</a></li>
+        <li>Aria Zhang, <i>The World of Chinese</i>, March 16, 2023. <a href="https://www.theworldofchinese.com/2023/03/chinese-netizens-are-asking-have-you-spoken-decently-today/">https://www.theworldofchinese.com/2023/03/chinese-netizens-are-asking-have-you-spoken-decently-today/</a></li>
+      </ol>
+{% endblock %}

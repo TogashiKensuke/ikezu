@@ -5,6 +5,8 @@ permalink: /privacy.html
 frameClass: prose
 ---
 {% extends "base.njk" %}
+{#- 正本は日本語の本文。末尾の英語の要約（#english-summary）は本文にあることだけを短く訳したもの（issue #42）。
+    本文を変えたら、要約と、要約の冒頭に書いた更新日も直す（更新日の一致はテストで検証）。 -#}
 
 {% block main %}
     <h1>プライバシーポリシー</h1>
@@ -49,4 +51,27 @@ frameClass: prose
     <h2>プライバシーポリシーの変更について</h2>
     <p>当サイトは、適用される日本の法令を遵守するとともに、本ポリシーの内容を適宜見直し、改善に努めます。最新のポリシーは常に本ページにて開示されます。</p>
     <p class="meta">最終更新日：2026-05-27</p>
+
+    <section id="english-summary" lang="en">
+      <h2>Privacy Policy: English Summary</h2>
+      <p>This is a short summary of the Japanese privacy policy above (last updated 2026-05-27). The Japanese version is the official text. If the two differ, the Japanese version applies.</p>
+      <ul>
+        <li><strong>Who runs this site:</strong> Gatowo Studio (<a href="https://gatowostudio.com" target="_blank" rel="noopener noreferrer">gatowostudio.com</a>). You can reach us through our <a href="https://gatowostudio.com/contact" target="_blank" rel="noopener noreferrer">contact page</a>.</li>
+        <li><strong>Text you enter:</strong> text typed into the converter is sent to the Claude API of Anthropic, PBC and is used only to generate the result. We do not store it on our server or record it in our server logs. By default, Anthropic does not use data from its commercial API to train its models. Anthropic’s own policies apply. Please do not enter names, contact details, or anything else that could identify a person. How you use the results is your own responsibility.</li>
+        <li><strong>Information sent to other companies:</strong> when you use this site, your device sends information to the companies below. All of them are in the United States, so this includes transfers to the United States.
+          <ul>
+            <li>Anthropic: the text you enter, to generate the result.</li>
+            <li>Google AdSense and Google Fonts: IP address, user agent, and cookies, to deliver ads and web fonts.</li>
+            <li>Google Analytics (GA4): IP address, user agent, cookies, pages viewed, and the number of conversions, copies, and shares, to analyze usage and improve the site. It is not used to identify you, and the text you enter is not sent to it.</li>
+            <li>Cloudflare Turnstile (when enabled): IP address, user agent, cookies, and a verification token, to prevent abuse and automated access.</li>
+          </ul>
+        </li>
+        <li><strong>Limits on heavy use:</strong> to prevent excessive use, we may keep your IP address on our hosting platform (Netlify) for a short time, from a few minutes to about a day. It is not used to identify you.</li>
+        <li><strong>Ads and cookies:</strong> Google AdSense uses cookies to show ads based on your interests. Cookies allow this site to recognize your computer, but they cannot identify you personally. You can turn off personalized ads in <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Google’s ad settings</a>. You can also turn off cookies in your browser, though some features may stop working.</li>
+        <li><strong>Consent in the EEA, the UK, and Switzerland:</strong> visitors from these regions see a message from a Google-certified consent tool and can choose whether advertising cookies may be used. You can change your choice at any time. Google Fonts and Turnstile are used as needed to display the site and keep it secure.</li>
+        <li><strong>Opting out of Google Analytics:</strong> you can stop it from collecting data by installing the <a href="https://tools.google.com/dlpage/gaoptout?hl=en" target="_blank" rel="noopener noreferrer">Google Analytics opt-out add-on</a>. Google’s privacy policy applies to the data it collects.</li>
+        <li><strong>Disclaimer:</strong> the results are for entertainment. We do not guarantee that they are accurate or appropriate, and we accept no liability for any damage arising from the use of this site or its results.</li>
+        <li><strong>Changes:</strong> we comply with applicable Japanese law and review this policy from time to time. The latest version is always on this page.</li>
+      </ul>
+    </section>
 {% endblock %}
