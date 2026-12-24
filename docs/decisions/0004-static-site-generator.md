@@ -24,7 +24,8 @@
 - 入力は `web/`、出力は `dist/`（git 管理外）。
 - **公開されるのは「`web/public/` の中身（そのままコピー）」と「`web/*.njk` から生成したページ」だけ**。置き場所で公開可否が決まる。
 - ページは共通レイアウト `web/_includes/base.njk` を継承する。front matter の項目（title / description / ogType / noindex / ads / frameClass …）は
-  `base.njk` 冒頭のコメントが正本。サイト共通の値は `web/_data/site.json`、フッターのサイト内ナビは `web/_data/nav.json`。
+  `base.njk` 冒頭のコメントが正本。サイト共通の値は `web/_data/site.json`、
+  言語ごとの共通の文言は `web/_data/locales.mjs`（front matter の `lang` で選ぶ・issue #42）、フッターのサイト内ナビは `web/_data/nav.json`。
 - ブラウザで動く JS は責務ごとに分ける（すべてビルドを通さず素のまま配信）:
   - `ga.js` … 同意の既定値（Consent Mode v2。広告にも効く）＋ GA4 基本タグ。全ページ。
   - `ads.js` … AdSense の手動ユニット。`ads: true` のページだけ。ページは `<div class="ad-zone" data-ad-unit="キー">` で枠を宣言する。
@@ -67,6 +68,9 @@ Google の大量生成コンテンツ規約（scaled content abuse）と、同�
   - `/jiten/` 京都のいけず一覧 … よく語られる定番だけ
   - `/reibun/` シーン別 いけず例文集 … 当サイトの作例だけ（娯楽の言葉遊びとして。相手の家庭・続柄・私生活に踏み込む例は載せない）
   - `/ikezu-towa/` 「いけず」とは？ … 事実の記述はすべて参考記事に基づく（出典の無い断定を足さない）
+  - 例外: 英語ページ `/en/`（issue #42）は、定番と作例を 1 枚の中で節に分けて載せる。反応を見るための 1 枚だけで、ページを分けられないため
+    （2026-12-24 の実装側の提案。オーナーの確認は PR で受ける）。
+    作例の節には「当サイトの作例で、伝統的な言い回しではない」と明記する。日本語ページの分け方は変えない
 - パンくず（BreadcrumbList）は、URL に階層ができるまで入れない（今は全ページが 1 階層で効果が薄い）。
 
 ## 結果と影響

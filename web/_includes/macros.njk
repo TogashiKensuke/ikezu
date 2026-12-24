@@ -1,5 +1,5 @@
 {#-
-  ページ共通の部品。使い方: {% from "macros.njk" import example, entry %}
+  ページ共通の部品。使い方: {% from "macros.njk" import example, entry, decodedPhrase %}
 -#}
 
 {#- 本音 → いけず の変換例 1 件。
@@ -16,5 +16,17 @@
         <h3>「{{ phrase }}」</h3>
         <p class="entry-honne">本音：{{ honne }}</p>
         <p>{{ note }}</p>
+      </section>
+{%- endmacro %}
+
+{#- 英語ページの項目 1 件：直訳 → 日本語とローマ字 → 裏の意味 → 本音と、なぜそう読めるか。
+    item … web/en.11tydata.json の 1 件（id / honne / ikezu / romaji / literal / hidden / note。id はページ内アンカー） -#}
+{% macro decodedPhrase(item) -%}
+<section class="entry decoded" id="{{ item.id }}">
+        <h3>“{{ item.literal }}”</h3>
+        <p class="decoded-ja"><span lang="ja">「{{ item.ikezu }}」</span><br /><i lang="ja-Latn">{{ item.romaji }}</i></p>
+        <p class="decoded-hidden"><span class="decoded-label">Hidden meaning</span>{{ item.hidden }}</p>
+        <p class="decoded-honne"><span class="decoded-label">Honne (the blunt version)</span>{{ item.honne }}</p>
+        <p class="decoded-note">{{ item.note }}</p>
       </section>
 {%- endmacro %}

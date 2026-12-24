@@ -1,9 +1,10 @@
 [
-  { "url": "/", "label": "いけず変換所トップ" },
-  { "url": "/jiten/", "label": "京都のいけず一覧", "related": true },
-  { "url": "/reibun/", "label": "シーン別 いけず例文集", "related": true },
-  { "url": "/ikezu-towa/", "label": "「いけず」とは？", "related": true },
-  { "url": "/quiz/", "label": "京都弁の本音クイズ", "related": true },
-  { "url": "/card/", "label": "京都弁フレーズカード", "related": true },
-  { "url": "/privacy.html", "label": "プライバシーポリシー" }
+  { "url": "/", "label": { "ja": "いけず変換所トップ", "en": "Ikezu Henkanjo home (Japanese)" } },
+  { "url": "/jiten/", "label": { "ja": "京都のいけず一覧", "en": "Classic ikezu phrases (Japanese)" }, "related": true },
+  { "url": "/reibun/", "label": { "ja": "シーン別 いけず例文集", "en": "Ikezu for every occasion (Japanese)" }, "related": true },
+  { "url": "/ikezu-towa/", "label": { "ja": "「いけず」とは？", "en": "What is ikezu? (Japanese)" }, "related": true },
+  { "url": "/quiz/", "label": { "ja": "京都弁の本音クイズ", "en": "Hidden-meaning quiz (Japanese)" }, "related": true },
+  { "url": "/card/", "label": { "ja": "京都弁フレーズカード", "en": "Kyoto phrase cards (Japanese)" }, "related": true },
+  { "url": "/en/", "label": { "ja": "Kyoto’s Art of the Polite Insult（英語）", "en": "Kyoto’s Art of the Polite Insult" }, "related": true },
+  { "url": "/privacy.html", "label": { "ja": "プライバシーポリシー", "en": "Privacy policy (Japanese)" } }
 ]

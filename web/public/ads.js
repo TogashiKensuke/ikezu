@@ -46,7 +46,7 @@ function insertAdUnit(zone) {
   if (!unit || !unit.slot) return;
   const label = document.createElement("div");
   label.className = "ad-label";
-  label.textContent = "広告";
+  label.textContent = document.documentElement.lang === "en" ? "Advertisement" : "広告";
   const ins = document.createElement("ins");
   ins.className = "adsbygoogle";
   ins.style.cssText = "display:block;" + (unit.style || "");

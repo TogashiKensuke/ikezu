@@ -1,0 +1,96 @@
+{
+  "classics": [
+    {
+      "id": "bubuzuke",
+      "honne": "You’ve stayed long enough.",
+      "ikezu": "ぶぶ漬けでもどうどす？",
+      "romaji": "Bubuzuke demo dō dosu?",
+      "literal": "How about some tea over rice?",
+      "hidden": "It’s time to go home.",
+      "note": "The most famous ikezu of all. Bubuzuke is a simple bowl of rice with tea poured over it. The offer sounds like hospitality, but to a guest who has lingered, it is a cue to say goodbye."
+    },
+    {
+      "id": "tokei",
+      "honne": "This conversation has gone on too long.",
+      "ikezu": "ええ時計してはりますなぁ",
+      "romaji": "Ee tokei shiteharimasu nā",
+      "literal": "What a nice watch you’re wearing.",
+      "hidden": "Now take a look at it.",
+      "note": "Praise the watch, and its owner’s eyes go to the time."
+    },
+    {
+      "id": "piano",
+      "honne": "The daily practice is too loud.",
+      "ikezu": "ピアノ、上手にならはったなぁ",
+      "romaji": "Piano, jōzu ni narahatta nā",
+      "literal": "You’ve gotten so good at the piano.",
+      "hidden": "We hear you. Every single day.",
+      "note": "How would a neighbor know you have improved? By having heard all of it."
+    },
+    {
+      "id": "benkyo",
+      "honne": "Stop showing off what you know.",
+      "ikezu": "よう勉強してはりますなぁ",
+      "romaji": "Yō benkyō shiteharimasu nā",
+      "literal": "My, you certainly have studied up.",
+      "hidden": "That’s enough of the lecture.",
+      "note": "Said to someone holding forth. Admiring their knowledge is a graceful way to close the subject."
+    },
+    {
+      "id": "genki",
+      "honne": "Your child is being noisy.",
+      "ikezu": "お元気なお子さんやねぇ",
+      "romaji": "Ogenki na okosan ya nē",
+      "literal": "What a lively child you have.",
+      "hidden": "Could you quiet them down a little?",
+      "note": "The child gets the compliment. The parent gets the message."
+    },
+    {
+      "id": "nigiyaka",
+      "honne": "You’re too loud.",
+      "ikezu": "にぎやかでよろしおすなぁ",
+      "romaji": "Nigiyaka de yoroshiosu nā",
+      "literal": "How nice and lively it is here.",
+      "hidden": "Please keep it down.",
+      "note": "It can just as easily mean “I’m glad you’re having fun.” That is the beauty of it."
+    }
+  ],
+  "originals": [
+    {
+      "id": "meeting",
+      "honne": "You bring up the same thing over and over in meetings.",
+      "ikezu": "大事なことやさかい、何べんでも言うてくれはるんやねぇ。おかげさんで覚えてしもたわ。",
+      "romaji": "Daiji na koto ya sakai, nanben demo yūte kureharu n ya nē. Okagesan de oboete shimota wa.",
+      "literal": "It’s important, so you’re kind enough to tell us again and again. Thanks to you, I know it by heart.",
+      "hidden": "You’ve said this already. Several times.",
+      "note": "It thanks the speaker for the very thing it is complaining about."
+    },
+    {
+      "id": "laundry",
+      "honne": "Stop running your washing machine in the middle of the night.",
+      "ikezu": "夜遅うまでお洗濯、ほんまに働き者やねぇ。",
+      "romaji": "Yoru osō made osentaku, honma ni hatarakimono ya nē.",
+      "literal": "Doing laundry so late into the night! You really are a hard worker.",
+      "hidden": "We can hear your washing machine.",
+      "note": "All praise, except for one small detail: the hour."
+    },
+    {
+      "id": "tree",
+      "honne": "Your branches are growing into my yard.",
+      "ikezu": "お宅の木ぃ、立派に育ちましたなぁ。うちの庭からも、よう見えますわ。",
+      "romaji": "Otaku no kii, rippa ni sodachimashita nā. Uchi no niwa kara mo, yō miemasu wa.",
+      "literal": "Your tree has grown so splendidly. We can see it very well from our garden, too.",
+      "hidden": "It’s over the fence. Please trim it.",
+      "note": "“From our garden” is where the message is hiding."
+    },
+    {
+      "id": "early",
+      "honne": "You came before the time we agreed on, and I’m not ready.",
+      "ikezu": "えらい早うおこしやしたなぁ。よっぽど楽しみにしてくれはったんやねぇ。",
+      "romaji": "Erai hayō okoshiyashita nā. Yoppodo tanoshimi ni shite kurehatta n ya nē.",
+      "literal": "My, you’re here so early. You must have been really looking forward to this.",
+      "hidden": "We’re not ready for you yet.",
+      "note": "It turns bad timing into enthusiasm, and still mentions the timing."
+    }
+  ]
+}
