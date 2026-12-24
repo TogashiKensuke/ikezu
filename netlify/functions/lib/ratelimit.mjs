@@ -4,6 +4,8 @@
 // メモリ版と違い分散環境でも効く。上限値の根拠（spend limit ¥2,000 ≒ 220〜440変換/日）と
 // 設計判断は docs/decisions/0002-known-gaps.md を参照（旧モデルの単価での計算。見直しは issue #37）。
 
+import { setTimeout as sleep } from "node:timers/promises";
+
 // 環境変数を安全に整数化する。空/未設定は既定値。数値でない・負数は警告のうえ既定値（誤設定の黙殺を防ぐ）。
 // 0 は有効値として許す（IKEZU_DAILY_CAP=0 で即時全停止＝緊急スイッチに使える）。
 function envInt(name, def) {
@@ -65,31 +67,64 @@ export function ipBucket(ip) {
 
 // Netlify Blobs（全インスタンス共有 KV）。getStore は Netlify ランタイム／netlify dev が自動設定する。
 // 動的 import なのは、依存ゼロの単体テスト（純粋関数のみ）が @netlify/blobs 解決で落ちないようにするため。
-export async function getRateStore() {
+// options はテストで接続先を差し替えるためのもの。
+export async function getRateStore(options = {}) {
   const { getStore } = await import("@netlify/blobs");
-  return getStore({ name: "ikezu-rate", consistency: "strong" });
+  return getStore({ ...options, name: "ikezu-rate", consistency: "strong" });
 }
 
-// Blobs に native atomic increment が無いため、ETag 条件付き書き込み（onlyIfMatch/onlyIfNew）で
-// 楽観ロックする。競合時は読み直してリトライし、RMW の lost-update／天井の取りこぼしを防ぐ。
-// ⚠️ @netlify/blobs 10.7.8 の setJSON は条件を送信しないため、このロックは現状働いていない（ADR-0002 の競合対策の注記）。
-//    書き込みの失敗も成功扱いになるので、日次キャップの fail-closed が働くのは読み取りに失敗したときだけ。
-// 戻り値は mutate(data)→{value, decision} の decision。
-// ※ リトライ上限到達時は「最後に読めた値での判定」を返す＝加算が永続化されないことがあり、
-//    日次キャップをわずかに取りこぼし得る（実害は spend limit が backstop。ADR-0002 残トレードオフ①）。
-async function updateBlobJson(store, key, mutate, maxRetries = 5) {
-  let last;
-  for (let i = 0; i < maxRetries; i++) {
-    const cur = await store.getWithMetadata(key, { type: "json", consistency: "strong" });
-    const { value, decision } = mutate(cur ? cur.data : null);
-    last = decision;
-    const opts = cur && cur.etag ? { onlyIfMatch: cur.etag } : { onlyIfNew: true };
-    const res = await store.setJSON(key, value, opts);
-    if (!res || res.modified !== false) return decision; // 競合なしで書けた
+// 条件付き書き込みの試行回数の上限（初回を含む）。値を変えるときは ADR-0002 の競合対策も直す。
+// 412 で 1 回負けるたびに別の書き込みが 1 件成功しているので、同時書き込みがこの件数までなら全件を数えられる。
+const MAX_WRITE_ATTEMPTS = 10;
+const RETRY_BASE_MS = 50;
+const RETRY_MAX_MS = 1_000;
+
+// losses 回（1 以上）負けた後の待ち時間。競合相手と再び重ならないよう、0〜上限の乱数で散らす。
+const retryDelayMs = (losses) => Math.random() * Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** (losses - 1));
+
+// 読んだ記録 current に合わせた書き込みの条件。ETag が無い応答（netlify dev の Blobs など）では条件を付けずに書く。
+function writeCondition(current, kind) {
+  if (!current) return { onlyIfNew: true };
+  if (current.etag) return { onlyIfMatch: current.etag };
+  console.warn(`[convert] 読み込みの応答に ETag が無く、同時アクセスの数え漏れを防げない: ${kind}`);
+  return {};
+}
+
+// 書き込み、競合（412）で負けたら true を返す。Blobs に拒否されたときは止めず、警告だけを出す（オーナー決定・ADR-0002 残トレードオフ①）。
+// setJSON は使わない。@netlify/blobs 10.7.8 の setJSON は条件を送信せず、ロックが働かない（issue #48）。
+async function writeLosesRace(store, key, value, condition, kind) {
+  let result;
+  try {
+    result = await store.set(key, JSON.stringify(value), condition);
+  } catch (e) {
+    // 通信の失敗は、読み込みの失敗と同じ扱いにする。条件なしの set は、拒否も例外（BlobsInternalError）で知らせる。
+    if (e?.name !== "BlobsInternalError") throw e;
+    console.warn(`[convert] 書き込みを拒否され、回数を保存できなかった: ${kind}`); // エラー本文は IP アドレスを含み得るので出さない
+    return false;
   }
-  // キーは IP アドレスを含み得るので、種類（ip / day）だけを出す。
-  console.warn(`[convert] Blobs 楽観ロック競合がリトライ上限に到達: ${key.split(":")[0]}`);
-  return last;
+  if (!result.modified) return true;
+  // 条件付きの set は、412 以外の拒否も modified: true で返す。その応答には ETag が無い見込みなので、それで見分ける。
+  if (!result.etag) console.warn(`[convert] 回数を保存できていない可能性（応答に ETag が無い）: ${kind}`);
+  return false;
+}
+
+// Blobs に native atomic increment が無いため、ETag 条件付き書き込みで楽観ロックする。
+// 競合したら待ってから読み直し、同時書き込みの数え漏れを防ぐ。
+// evaluate(data) は保存する値 value と、上限を超えたか limited を返す。戻り値は最後の evaluate の結果。
+// 競合が続いて数えられなかったときも、それだけを理由に止めず、最後に読めた値で判定する（オーナー決定・ADR-0002 残トレードオフ①）。
+async function updateBlobJson(store, key, evaluate) {
+  const kind = key.split(":")[0]; // キーは IP アドレスを含み得るので、ログには種類（ip / day）だけを出す
+  let next;
+  for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt++) {
+    if (attempt > 0) await sleep(retryDelayMs(attempt));
+    const current = await store.getWithMetadata(key, { type: "json", consistency: "strong" });
+    next = evaluate(current ? current.data : null);
+    const lostRace = await writeLosesRace(store, key, next.value, writeCondition(current, kind), kind);
+    // 上限を超えた判定は読み直しても変わらないので、書けていなくても再試行しない。
+    if (!lostRace || next.limited) return next;
+  }
+  console.warn(`[convert] 競合が続き、回数を保存できなかった: ${kind}`);
+  return next;
 }
 
 // IPごとのレート制限。公平性・素人連打よけが目的なので、Blobs 障害時は fail-open（正規ユーザーを巻き込まない）。
@@ -98,10 +133,11 @@ export async function ipRateLimited(ip, now = Date.now(), store) {
   if (!ip) return false; // IP 不明なら誤遮断を避けて通す
   try {
     store = store || (await getRateStore());
-    return await updateBlobJson(store, `${IP_KEY_PREFIX}${ipBucket(ip)}`, (data) => {
+    const { limited } = await updateBlobJson(store, `${IP_KEY_PREFIX}${ipBucket(ip)}`, (data) => {
       const { limited, timestamps } = evaluateIpWindow(data ? data.t : null, now);
-      return { value: { t: timestamps }, decision: limited };
+      return { value: { t: timestamps }, limited };
     });
+    return limited;
   } catch (e) {
     // エラーの本文には URL（= IP アドレス）が入り得るので、種類の名前だけを出す。
     console.error("[convert] IP レート用 Blobs 障害（fail-open）:", e?.name);
@@ -112,13 +148,18 @@ export async function ipRateLimited(ip, now = Date.now(), store) {
 // 全体の日次変換数キャップ（お金の天井）。課金が発生し得る Anthropic 呼び出しの直前に一度だけ呼ぶ
 // （予約方式: 課金されない 4xx/5xx も数えるため天井としては安全側に振れる）。
 // 支出保護を最優先する方針なので、Blobs 障害時は fail-CLOSED（天井不明なら止める）。localDev のときだけ通す。
+// ⚠️ 書き込みを拒否されただけでは止めない（オーナー決定・ADR-0002 残トレードオフ①）。
 export async function dailyCapReached({ localDev = false, now = Date.now(), store } = {}) {
   try {
     store = store || (await getRateStore());
-    return await updateBlobJson(store, `day:${jstDateKey(now)}`, (data) => {
+    const date = jstDateKey(now);
+    const { value, limited } = await updateBlobJson(store, `day:${date}`, (data) => {
       const { limited, count } = evaluateDailyCap(data ? data.c : 0);
-      return { value: { c: count }, decision: limited };
+      return { value: { c: count }, limited };
     });
+    // 続けて変換しても数字が増えなければ、書き込みが保存されていない（確かめ方は docs/daily-cap-monitoring.md）。
+    console.log(`[convert] 日次カウンタ: ${date} ${value.c}`);
+    return limited;
   } catch (e) {
     if (localDev) {
       console.warn("[convert] 日次キャップ用 Blobs 利用不可 — dev のため通す:", e && e.message);
