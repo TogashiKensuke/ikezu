@@ -122,7 +122,7 @@ test("ipRateLimited: Blobs 障害時は fail-open（false=通す）", async () =
 test("dailyCapReached: 上限超過で true（既定250を大きく超える初期値で確認）", async () => {
   const store = makeFakeStore();
   store.map.set(`day:${jstDateKey(Date.now())}`, { data: { c: 99_999 }, etag: "x" });
-  assert.equal(await dailyCapReached(Date.now(), store), true);
+  assert.equal(await dailyCapReached({ store }), true);
 });
 
 test("dailyCapReached: 書き込み競合は楽観ロックでリトライして加算する", async () => {
@@ -136,30 +136,17 @@ test("dailyCapReached: 書き込み競合は楽観ロックでリトライして
     }
     return orig(k, v, o);
   };
-  assert.equal(await dailyCapReached(Date.now(), store), false);
+  assert.equal(await dailyCapReached({ store }), false);
   const key = `day:${jstDateKey(Date.now())}`;
   assert.equal(store.map.get(key).data.c, 1); // リトライ後に確かに書けている
 });
 
-test("dailyCapReached: 本番(CONTEXT=production)の Blobs 障害は fail-closed（true=止める）", async () => {
-  const prev = process.env.CONTEXT;
-  process.env.CONTEXT = "production";
-  try {
-    assert.equal(await dailyCapReached(Date.now(), throwingStore), true);
-  } finally {
-    if (prev === undefined) delete process.env.CONTEXT;
-    else process.env.CONTEXT = prev;
-  }
+test("dailyCapReached: Blobs 障害は既定で fail-closed（true=止める）", async () => {
+  assert.equal(await dailyCapReached({ store: throwingStore }), true);
 });
 
-test("dailyCapReached: dev(非production)の Blobs 障害は fail-open（false=通す・検証用）", async () => {
-  const prev = process.env.CONTEXT;
-  delete process.env.CONTEXT;
-  try {
-    assert.equal(await dailyCapReached(Date.now(), throwingStore), false);
-  } finally {
-    if (prev !== undefined) process.env.CONTEXT = prev;
-  }
+test("dailyCapReached: ローカル開発の Blobs 障害だけは通す（false）", async () => {
+  assert.equal(await dailyCapReached({ localDev: true, store: throwingStore }), false);
 });
 
 test("ipRateLimited: 競合がリトライ上限に達したときのログに IP アドレスを出さない", async (t) => {

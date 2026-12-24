@@ -6,7 +6,7 @@
 // API キーは環境変数 ANTHROPIC_API_KEY からのみ読む。クライアントには絶対に出さない。
 
 import { validateInput } from "./lib/validation.mjs";
-import { isAllowedOrigin, clientIp, verifyTurnstile } from "./lib/security.mjs";
+import { isAllowedOrigin, clientIp, isLocalDev, verifyTurnstile } from "./lib/security.mjs";
 import { ipRateLimited, dailyCapReached } from "./lib/ratelimit.mjs";
 import { requestIkezu } from "./lib/anthropic.mjs";
 
@@ -23,9 +23,20 @@ function json(obj, status) {
   });
 }
 
+// 【一時的】本番で context.deploy.context の値を確かめるログ（issue #43）。消す条件と、一緒に消すものは docs/RESULT.md の issue #43。
+// 値は決まった語に丸め、CONTEXT は有無だけを出す。
+function logDeployContext(context) {
+  const value = context?.deploy?.context;
+  const label = ["production", "deploy-preview", "branch-deploy", "dev"].includes(value) ? value : "unknown";
+  console.log(`[convert] deploy context: ${label} / CONTEXT env set: ${Boolean(process.env.CONTEXT)}`);
+}
+
 export default async (req, context) => {
   // 同一オリジン専用。クロスオリジン利用は想定せず、プリフライト(OPTIONS)も扱わない。
-  if (req.method !== "POST") return json({ error: "POST しておくれやす。" }, 405);
+  if (req.method !== "POST") {
+    logDeployContext(context); // 変換せずに、ページを開くだけ（GET）で出せる場所に置く
+    return json({ error: "POST しておくれやす。" }, 405);
+  }
   if (!isAllowedOrigin(req)) return json({ error: "どちらさんどす？" }, 403);
 
   let body;
@@ -41,9 +52,10 @@ export default async (req, context) => {
 
   // ここから先は Blobs／外部 I/O。安価なローカル検証（メソッド・オリジン・入力）を通った要求だけ進める。
   const ip = clientIp(req, context);
+  const localDev = isLocalDev(context);
   if (await ipRateLimited(ip)) return json({ error: "ちょっと急ぎすぎどす。少し待っておくれやす。" }, 429);
 
-  if (!(await verifyTurnstile(body.turnstileToken, ip))) {
+  if (!(await verifyTurnstile(body.turnstileToken, ip, { localDev }))) {
     return json({ error: "確認に失敗しましたわ。もういっぺん試しておくれやす。" }, 403);
   }
 
@@ -54,7 +66,7 @@ export default async (req, context) => {
   }
 
   // 全体の日次キャップ（課金が発生し得る Anthropic 呼び出しの直前で予約加算。お金の天井）。
-  if (await dailyCapReached()) {
+  if (await dailyCapReached({ localDev })) {
     console.warn("[convert] 日次変換上限に到達 — 本日は以降を停止");
     return json({ error: "今日はぎょうさんお越しやして、店じまいどす。また明日おこしやす。", code: DAILY_CAP_CODE }, 503);
   }

@@ -135,7 +135,7 @@ test("件数が多く時間内に終わらなければ切り上げ、続きは�
 test("掃除の前後で、連打の制限と日次カウンタは続きから働く", async () => {
   const store = makeTextStore();
   for (let i = 0; i < 10; i++) assert.equal(await ipRateLimited("203.0.113.9", NOW, store), false);
-  await dailyCapReached(NOW, store);
+  await dailyCapReached({ now: NOW, store });
   await cleanupIpRecords(store, { now: NOW + MIN });
   assert.equal(await ipRateLimited("203.0.113.9", NOW + MIN, store), true);
   assert.equal(JSON.parse(store.map.get("day:2026-12-24")).c, 1);

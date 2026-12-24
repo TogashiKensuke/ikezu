@@ -1,5 +1,5 @@
 // ハンドラの結合テスト。ゲートの順序・短絡と requestIkezu のエラー出し分けを検証する。
-// Anthropic だけ fetch をモック。Blobs/Turnstile は dev のため自動スキップ（fetch を呼ばない）。
+// Anthropic だけ fetch をモック。call() の既定の context は dev。Turnstile の検証は省かれ、Blobs は使えないが通る。
 // ※ lib/ 配下に置くことで Netlify の関数検出・バンドル対象から外れる。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -24,8 +24,11 @@ function mockAnthropic(impl) {
 const okResponse = (obj) =>
   new Response(JSON.stringify(obj), { status: 200, headers: { "content-type": "application/json" } });
 
-async function call(req) {
-  const res = await handler(req, {});
+const deployContext = (value) => ({ deploy: { context: value } });
+
+// context を渡さなければ dev。undefined を渡したときは、そのまま（context なし）でハンドラを呼ぶ。
+async function call(req, ...rest) {
+  const res = await handler(req, rest.length ? rest[0] : deployContext("dev"));
   return { status: res.status, body: await res.json() };
 }
 
@@ -73,7 +76,6 @@ test("handler: モデル出力が空 → 502「言葉が浮かばへん」", asy
 
 test("handler: 日次キャップ到達の 503 は code=daily_cap を持ち、Anthropic を呼ばない", async () => {
   // 本番で Blobs が使えない → 日次キャップは fail-closed（到達扱い）になる。Turnstile は成功をモック。
-  process.env.CONTEXT = "production";
   process.env.TURNSTILE_SECRET = "dummy";
   let anthropicCalled = false;
   globalThis.fetch = async (url) => {
@@ -82,12 +84,11 @@ test("handler: 日次キャップ到達の 503 は code=daily_cap を持ち、An
     throw new Error("呼ばれてはいけない: " + url);
   };
   try {
-    const { status, body } = await call(post({ text: "また長居して困る", turnstileToken: "t" }));
+    const { status, body } = await call(post({ text: "また長居して困る", turnstileToken: "t" }), deployContext("production"));
     assert.equal(status, 503);
     assert.equal(body.code, DAILY_CAP_CODE);
     assert.equal(anthropicCalled, false);
   } finally {
-    delete process.env.CONTEXT;
     delete process.env.TURNSTILE_SECRET;
   }
 });
@@ -102,4 +103,90 @@ test("handler: キー未設定の 503 は daily_cap ではない（案内に誤�
   } finally {
     process.env.ANTHROPIC_API_KEY = saved;
   }
+});
+
+// ── 環境の判定（issue #43）: 鍵なし・Blobs 障害で通すのは dev だけ。process.env.CONTEXT は結果に影響しない ──
+
+const NOT_DEV = [
+  ["context なし", undefined],
+  ["空の context", {}],
+  ...["", "something-new", "production", "deploy-preview", "branch-deploy"].map((v) => [`deploy.context="${v}"`, deployContext(v)]),
+];
+const CONTEXT_ENV_VALUES = [undefined, "dev", "production"];
+
+// process.env.CONTEXT を各値にして fn を実行し、最後に必ず消す。
+async function withEachContextEnv(fn) {
+  try {
+    for (const value of CONTEXT_ENV_VALUES) {
+      if (value === undefined) delete process.env.CONTEXT;
+      else process.env.CONTEXT = value;
+      await fn(`CONTEXT=${value}`);
+    }
+  } finally {
+    delete process.env.CONTEXT;
+  }
+}
+
+test("handler: Turnstile の鍵なしは dev 以外なら 403 で、外部を一切呼ばない", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => okResponse({}));
+  await withEachContextEnv(async (env) => {
+    for (const [name, context] of NOT_DEV) {
+      const { status } = await call(post({ text: "本音", turnstileToken: "t" }), context);
+      assert.equal(status, 403, `${name} ${env}`);
+    }
+  });
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
+test("handler: Blobs 障害は dev 以外なら 503 で止め、Anthropic を呼ばない", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const urls = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    urls.push(String(url));
+    return okResponse({ success: true });
+  });
+  process.env.TURNSTILE_SECRET = "dummy";
+  try {
+    await withEachContextEnv(async (env) => {
+      for (const [name, context] of NOT_DEV) {
+        const { status, body } = await call(post({ text: "本音", turnstileToken: "t" }), context);
+        assert.equal(status, 503, `${name} ${env}`);
+        assert.equal(body.code, DAILY_CAP_CODE, `${name} ${env}`);
+      }
+    });
+  } finally {
+    delete process.env.TURNSTILE_SECRET;
+  }
+  assert.ok(urls.length > 0);
+  assert.ok(urls.every((u) => u.includes("challenges.cloudflare.com")), urls.join());
+});
+
+test("handler: dev は鍵なし・Blobs 障害でも変換できる（CONTEXT の値によらない）", async (t) => {
+  t.mock.method(console, "error", () => {});
+  t.mock.method(console, "warn", () => {});
+  mockAnthropic(() => okResponse({ content: [{ type: "text", text: '{"ikezu":"よろしおすなぁ"}' }], stop_reason: "end_turn" }));
+  await withEachContextEnv(async (env) => {
+    assert.equal((await call(post({ text: "本音" }))).status, 200, env);
+  });
+});
+
+// 【一時的】logDeployContext と一緒に消す（issue #43）。
+test("handler: 確認用ログは GET で 1 行だけ出し、決まった語と CONTEXT の有無しか含まない", async (t) => {
+  const log = t.mock.method(console, "log", () => {});
+  const get = () => new Request(`${ORIGIN}/api/convert`, { headers: { "x-nf-client-connection-ip": "203.0.113.5" } });
+  await handler(get(), deployContext("production"));
+  await handler(get(), deployContext("203.0.113.5"));
+  process.env.CONTEXT = "secret-value";
+  try {
+    await handler(get(), undefined);
+    await call(post({ text: "" }), deployContext("production")); // POST では出さない
+  } finally {
+    delete process.env.CONTEXT;
+  }
+  assert.deepEqual(log.mock.calls.map((c) => c.arguments), [
+    ["[convert] deploy context: production / CONTEXT env set: false"],
+    ["[convert] deploy context: unknown / CONTEXT env set: false"],
+    ["[convert] deploy context: unknown / CONTEXT env set: true"],
+  ]);
 });

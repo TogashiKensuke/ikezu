@@ -111,9 +111,8 @@ export async function ipRateLimited(ip, now = Date.now(), store) {
 
 // 全体の日次変換数キャップ（お金の天井）。課金が発生し得る Anthropic 呼び出しの直前に一度だけ呼ぶ
 // （予約方式: 課金されない 4xx/5xx も数えるため天井としては安全側に振れる）。
-// 支出保護を最優先する方針なので、Blobs 障害時は本番のみ fail-CLOSED（天井不明なら止める）。
-// dev/preview は検証できるよう通す（Turnstile と同じ dev スキップ方針）。
-export async function dailyCapReached(now = Date.now(), store) {
+// 支出保護を最優先する方針なので、Blobs 障害時は fail-CLOSED（天井不明なら止める）。localDev のときだけ通す。
+export async function dailyCapReached({ localDev = false, now = Date.now(), store } = {}) {
   try {
     store = store || (await getRateStore());
     return await updateBlobJson(store, `day:${jstDateKey(now)}`, (data) => {
@@ -121,11 +120,11 @@ export async function dailyCapReached(now = Date.now(), store) {
       return { value: { c: count }, decision: limited };
     });
   } catch (e) {
-    if (process.env.CONTEXT === "production") {
-      console.error("[convert] 日次キャップ用 Blobs 障害（本番 fail-closed・支出保護優先）:", e);
-      return true;
+    if (localDev) {
+      console.warn("[convert] 日次キャップ用 Blobs 利用不可 — dev のため通す:", e && e.message);
+      return false;
     }
-    console.warn("[convert] 日次キャップ用 Blobs 利用不可 — dev のため通す:", e && e.message);
-    return false;
+    console.error("[convert] 日次キャップ用 Blobs 障害（fail-closed・支出保護優先）:", e);
+    return true;
   }
 }
