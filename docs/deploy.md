@@ -51,7 +51,7 @@
 | `TURNSTILE_SECRET` | **本番必須** | Turnstile 検証。**本番で未設定だと `/api/convert` は 503（fail-closed）**。コストドレイン対策の入口 |
 | `IKEZU_DAILY_CAP` | 任意 | 全体の1日あたり変換上限（既定 250）。spend limit と整合させる。バズ時に一時的に上げる |
 | `IKEZU_IP_MAX` | 任意 | 1IP あたりの上限回数（既定 10） |
-| `IKEZU_IP_WINDOW_MIN` | 任意 | 上記 IP 上限のウィンドウ分数（既定 10 分） |
+| `IKEZU_IP_WINDOW_MIN` | 任意 | 上記 IP 上限のウィンドウ分数（既定 10 分）。延ばすと IP の記録の保持時間も延びるので、プライバシーポリシーの「数分〜1日程度」に収める |
 
 > ⚠️ `ANTHROPIC_API_KEY` と `TURNSTILE_SECRET` は Netlify の環境変数に**直接**入力する。リポジトリ・チャットには絶対に書かない。
 > ℹ️ レート制限／日次キャップの状態は **Netlify Blobs**（`ikezu-rate` ストア）に保存。Netlify 上では自動で有効になり追加設定不要。
@@ -88,6 +88,9 @@
 
 - **レート制限／日次キャップは実装済み**（Netlify Blobs）。IPごと 10分/10回 ＋ 全体日次 `IKEZU_DAILY_CAP`（既定 250/日）。
   超過時はそれぞれ 429／503 を返し Anthropic を呼ばない（＝課金ゼロ）。`IKEZU_DAILY_CAP` は spend limit と整合させる。
+- 古い IP の記録は、定期実行の関数 `cleanup-ip-records` が消す（ADR-0002「IP の記録の掃除」）。動いたかは
+  Netlify ダッシュボード → Logs → Functions → `cleanup-ip-records` の件数で確認する。`失敗 0 件・完了` なら、実行開始の時点で枠を過ぎていた記録は残っていない。
+  Blobs の画面や `netlify blobs:list` は IP アドレスがそのまま表示されるので、確認には使わない。
 - Anthropic Console → 月間 spend limit を設定（初期 1,000〜2,000 円）＋ 80% 到達アラート（**最後の堤防**）。
 - 公開直後はトラフィックと使用量を観察。異常があれば `IKEZU_DAILY_CAP` を絞る／`ADSENSE_ENABLED=false`／サイト一時停止。
 
@@ -104,4 +107,5 @@
 
 - Netlify の Deploys から以前のデプロイを選んで「Publish deploy」で戻せる。
   ⚠️ 戻した後は、その後の push が自動で本番に出るかを Deploys 画面の表示で確認する（自動公開が止まっている場合は手動で再開する）。
+  ⚠️ issue #44 より前のデプロイに戻すと、古い IP の記録を消す関数も無くなり、記録がまたたまる。早めに #44 以降へ戻す。
 - 緊急時は `web/public/ads.js` の `ADSENSE_ENABLED=false` に戻す／環境変数を外す／サイトを Unpublish。

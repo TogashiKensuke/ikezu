@@ -21,15 +21,26 @@ const RATE_WINDOW_MS = envInt("IKEZU_IP_WINDOW_MIN", 10) * 60_000;
 const RATE_MAX = envInt("IKEZU_IP_MAX", 10);
 const DAILY_MAX = envInt("IKEZU_DAILY_CAP", 250);
 
+// IPごとの記録のキー接頭辞。lib/ip-cleanup.mjs がこの接頭辞の記録だけを消す。
+export const IP_KEY_PREFIX = "ip:";
+
 // ── 純粋関数（I/O 無し・テスト対象）─────────────────────────────
+
+// 利用時刻 t が制限の枠内か。枠の長さ以上に未来の時刻は壊れた値とみなし、枠外にする（枠内だといつまでも消せない）。
+const isWithinWindow = (t, now, windowMs) => Math.abs(now - t) < windowMs;
 
 // 既存のタイムスタンプ配列と現在時刻から「超過したか」と「保存すべき次の配列」を返す。
 // 保存配列は max+1 件で頭打ちにする（攻撃 IP が窓内に大量アクセスしても Blob が肥大しないように）。
 export function evaluateIpWindow(timestamps, now, windowMs = RATE_WINDOW_MS, max = RATE_MAX) {
-  const recent = (Array.isArray(timestamps) ? timestamps : []).filter((t) => now - t < windowMs);
+  const recent = (Array.isArray(timestamps) ? timestamps : []).filter((t) => isWithinWindow(t, now, windowMs));
   recent.push(now);
   const trimmed = recent.slice(-(max + 1));
   return { limited: trimmed.length > max, timestamps: trimmed };
+}
+
+// 枠内の利用が残っているか。false なら、その記録を消しても evaluateIpWindow の判定は変わらない。
+export function hasRecentUse(timestamps, now, windowMs = RATE_WINDOW_MS) {
+  return Array.isArray(timestamps) && timestamps.some((t) => isWithinWindow(t, now, windowMs));
 }
 
 // 全体日次カウンタの加算と上限判定。
@@ -61,6 +72,8 @@ export async function getRateStore() {
 
 // Blobs に native atomic increment が無いため、ETag 条件付き書き込み（onlyIfMatch/onlyIfNew）で
 // 楽観ロックする。競合時は読み直してリトライし、RMW の lost-update／天井の取りこぼしを防ぐ。
+// ⚠️ @netlify/blobs 10.7.8 の setJSON は条件を送信しないため、このロックは現状働いていない（ADR-0002 の競合対策の注記）。
+//    書き込みの失敗も成功扱いになるので、日次キャップの fail-closed が働くのは読み取りに失敗したときだけ。
 // 戻り値は mutate(data)→{value, decision} の decision。
 // ※ リトライ上限到達時は「最後に読めた値での判定」を返す＝加算が永続化されないことがあり、
 //    日次キャップをわずかに取りこぼし得る（実害は spend limit が backstop。ADR-0002 残トレードオフ①）。
@@ -74,7 +87,8 @@ async function updateBlobJson(store, key, mutate, maxRetries = 5) {
     const res = await store.setJSON(key, value, opts);
     if (!res || res.modified !== false) return decision; // 競合なしで書けた
   }
-  console.warn(`[convert] Blobs 楽観ロック競合がリトライ上限に到達: ${key}`);
+  // キーは IP アドレスを含み得るので、種類（ip / day）だけを出す。
+  console.warn(`[convert] Blobs 楽観ロック競合がリトライ上限に到達: ${key.split(":")[0]}`);
   return last;
 }
 
@@ -84,12 +98,13 @@ export async function ipRateLimited(ip, now = Date.now(), store) {
   if (!ip) return false; // IP 不明なら誤遮断を避けて通す
   try {
     store = store || (await getRateStore());
-    return await updateBlobJson(store, `ip:${ipBucket(ip)}`, (data) => {
+    return await updateBlobJson(store, `${IP_KEY_PREFIX}${ipBucket(ip)}`, (data) => {
       const { limited, timestamps } = evaluateIpWindow(data ? data.t : null, now);
       return { value: { t: timestamps }, decision: limited };
     });
   } catch (e) {
-    console.error("[convert] IP レート用 Blobs 障害（fail-open）:", e);
+    // エラーの本文には URL（= IP アドレス）が入り得るので、種類の名前だけを出す。
+    console.error("[convert] IP レート用 Blobs 障害（fail-open）:", e?.name);
     return false;
   }
 }
