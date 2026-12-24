@@ -27,8 +27,8 @@
   - 環境変数に **`NODE_ENV=production` を設定しない**（devDependencies の Eleventy が入らず `eleventy: not found` でビルド失敗する）。
   - Node は `netlify.toml` の `NODE_VERSION`（22）で固定。
   - ビルドは `npm test && npm run build`。テストが落ちるとデプロイされず、直前のデプロイが公開されたまま。
-    テストは `tests/test-env.mjs` で本番の環境変数（`CONTEXT`・`ANTHROPIC_API_KEY`・`TURNSTILE_SECRET`・`IKEZU_*`・Blobs の接続情報など）を消してから動く
-    （本番モードの厳格な判定でテストが落ちる・本番の日次カウンタを書き換える、を防ぐ）。
+    テストは `tests/test-env.mjs` で本番の環境変数（`ANTHROPIC_API_KEY`・`TURNSTILE_SECRET`・`IKEZU_*`・Blobs の接続情報など）を消してから動く
+    （運用で変えた上限値でテストが落ちる・本番の日次カウンタを書き換える、を防ぐ）。
   - 秘密の環境変数のスコープを Functions のみにするのは**見送り**（2026-11-24・issue #24）。Specific scopes は Netlify の有料プラン限定で、
     無料プランでは `ANTHROPIC_API_KEY`・`TURNSTILE_SECRET` がビルドにも渡る。懸念は「ビルド中に動く第三者のコード（npm 依存）が秘密を読む」こと。
     許容した理由:
@@ -40,7 +40,8 @@
   - 緊急時にテストの不具合でデプロイできない場合は、`netlify.toml` の `command` を一時的に `npm run build` に変えて push し、
     テストを直したら元に戻す（`netlify.toml` は管理画面の設定より優先されるので、管理画面での上書きは効かない）。
   - 公開ディレクトリやレイアウトを大きく変えるときは、ブランチを push して **Deploy Preview** で `/`・`/privacy.html`・存在しないパス（404）・
-    `/sitemap.xml`・`/robots.txt`・`/ogp.png`・変換（`/api/convert`）を確認してから main に入れる。
+    `/sitemap.xml`・`/robots.txt`・`/ogp.png` を確認してから main に入れる。変換はプレビューでは使えない
+    （許可オリジンに無いので 403）ので、`npm run dev` で確認する。
   - ローカルの `npm run dev` は Eleventy をポート 8080 で起動する。8080 が使用中だと Eleventy は別ポートへ逃げ、netlify dev が待ち続けるので、8080 を空けてから起動する。
 
 ## 2. 環境変数（Site settings → Environment variables）
@@ -48,7 +49,7 @@
 | 変数 | 必須 | 用途 |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | 必須 | Claude API キー（サーバ専用・絶対に公開しない） |
-| `TURNSTILE_SECRET` | **本番必須** | Turnstile 検証。**本番で未設定だと `/api/convert` は 503（fail-closed）**。コストドレイン対策の入口 |
+| `TURNSTILE_SECRET` | **本番必須** | Turnstile 検証。**未設定だと変換は 403（fail-closed・`npm run dev` だけは検証を省いて通す）**。コストドレイン対策の入口 |
 | `IKEZU_DAILY_CAP` | 任意 | 全体の1日あたり変換上限（既定 250）。spend limit と整合させる。バズ時に一時的に上げる |
 | `IKEZU_IP_MAX` | 任意 | 1IP あたりの上限回数（既定 10） |
 | `IKEZU_IP_WINDOW_MIN` | 任意 | 上記 IP 上限のウィンドウ分数（既定 10 分）。延ばすと IP の記録の保持時間も延びるので、プライバシーポリシーの「数分〜1日程度」に収める |

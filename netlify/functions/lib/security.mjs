@@ -25,6 +25,13 @@ export function isAllowedOrigin(req, allowed = ALLOWED_ORIGINS) {
   }
 }
 
+// 自分の PC での開発（netlify dev）か。鍵なし・Blobs 障害のときに変換を通してよいのはここだけ。
+// 本番・プレビュー・環境が不明なときは false（止める側）。
+// process.env.CONTEXT はビルド用の変数で、関数の実行時にある保証が無いので使わない（issue #43）。
+export function isLocalDev(context) {
+  return context?.deploy?.context === "dev";
+}
+
 // ── リクエスト由来の抽出・外部 I/O ─────────────────────────────
 
 // Netlify が付与する信頼ヘッダのみ使う。
@@ -34,16 +41,13 @@ export function clientIp(req, context) {
 }
 
 // Cloudflare Turnstile 検証。
-// 本番（CONTEXT==="production"）で TURNSTILE_SECRET 未設定なら fail-closed（無防備に配信しない）。
-// 開発（netlify dev 等）では未設定でもスキップして開発できる。
-export async function verifyTurnstile(token, ip) {
+// TURNSTILE_SECRET 未設定なら fail-closed（無防備に配信しない）。localDev のときだけ検証を省いて通す。
+export async function verifyTurnstile(token, ip, { localDev = false } = {}) {
   const secret = process.env.TURNSTILE_SECRET;
   if (!secret) {
-    if (process.env.CONTEXT === "production") {
-      console.error("[convert] TURNSTILE_SECRET 未設定のまま本番稼働 — リクエストを拒否");
-      return false;
-    }
-    return true; // dev/preview のみスキップ
+    if (localDev) return true;
+    console.error("[convert] TURNSTILE_SECRET 未設定 — リクエストを拒否");
+    return false;
   }
   if (!token) return false;
   try {

@@ -58,7 +58,9 @@
 - 出力の短さは**システムプロンプト**で制御する。`max_tokens`(2048・思考の分を含む) は「事故防止の天井」であって長さ制御ではない（途中切れは失敗扱いなので余裕を持たせる）。
 - システムプロンプトに **prompt caching** (`cache_control`) を効かせる (固定部分が 90% 引き)。
   モデルごとに最小トークン数があり、下回ると黙って無効になる（Haiku 5.5 は 512、旧 Haiku 4.5 は 4,096 で効いていなかった）。モデルを変えるときは確認する。
-- `/api/convert` に **レート制限＋コスト天井**（実装済み・Netlify Blobs）。IPごと（既定 10分/10回）＋ **全体日次キャップ**（env `IKEZU_DAILY_CAP`・既定 250/日＝旧モデルの単価で決めた値・見直しは issue #37）。超過は 429／503 で Anthropic を呼ばず課金ゼロ。Blobs 障害時は fail-open（最終防衛は spend limit）。⚠️ Netlify では Cloudflare のレート制限ルールは使えないため、bot の本命防御は Turnstile（フロント→関数で検証）。**Turnstile・Origin/Referer・spend limit は本番公開の必須ゲート**。詳細は `docs/decisions/0002-known-gaps.md`。
+- `/api/convert` に **レート制限＋コスト天井**（実装済み・Netlify Blobs）。IPごと（既定 10分/10回）＋ **全体日次キャップ**（env `IKEZU_DAILY_CAP`・既定 250/日＝旧モデルの単価で決めた値・見直しは issue #37）。超過は 429／503 で Anthropic を呼ばず課金ゼロ。⚠️ Netlify では Cloudflare のレート制限ルールは使えないため、bot の本命防御は Turnstile（フロント→関数で検証）。**Turnstile・Origin/Referer・spend limit は本番公開の必須ゲート**。詳細は `docs/decisions/0002-known-gaps.md`。
+- **設定漏れ・障害時は変換を止める**: Turnstile の鍵が無い（403）、日次キャップの Blobs を読めない（503。書き込みだけの失敗では止まらない・issue #48）。
+  例外はローカル開発だけ（ADR-0002「環境の判定」）。IPごとの制限は、Blobs 障害時も通す。
 - 入力は **50 文字で上限チェック**（`MAX_INPUT_CHARS`・フロント `maxlength` と同期）。空入力・異常入力は弾く。
 
 ## デプロイ / 広告 決定事項（2026-05-25 確定）
