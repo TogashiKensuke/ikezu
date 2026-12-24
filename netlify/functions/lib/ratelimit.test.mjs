@@ -1,4 +1,4 @@
-// 依存ゼロの単体テスト。レート制限／日次キャップの判定・I/O ラッパ（fail 挙動・楽観ロック）を検証する。
+// 依存ゼロの単体テスト。レート制限／日次キャップの判定・I/O ラッパ（fail 挙動）を検証する。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -10,7 +10,7 @@ import {
   dailyCapReached,
 } from "./ratelimit.mjs";
 
-// ETag 楽観ロックを再現する最小の Blobs フェイク（getWithMetadata / 条件付き setJSON）。
+// 最小の Blobs フェイク。条件付き書き込みは再現しない（本物のクライアントを使う ratelimit-blobs.test.mjs で確かめる）。
 function makeFakeStore() {
   const map = new Map(); // key -> { data, etag }
   let seq = 0;
@@ -20,12 +20,9 @@ function makeFakeStore() {
       const e = map.get(key);
       return e ? { data: e.data, etag: e.etag, metadata: {} } : null;
     },
-    async setJSON(key, value, opts = {}) {
-      const cur = map.get(key);
-      if (opts.onlyIfNew && cur) return { modified: false };
-      if (opts.onlyIfMatch && (!cur || cur.etag !== opts.onlyIfMatch)) return { modified: false };
+    async set(key, text) {
       const etag = `e${++seq}`;
-      map.set(key, { data: value, etag });
+      map.set(key, { data: JSON.parse(text), etag });
       return { modified: true, etag };
     },
   };
@@ -35,7 +32,7 @@ const throwingStore = {
   async getWithMetadata() {
     throw new Error("blobs down");
   },
-  async setJSON() {
+  async set() {
     throw new Error("blobs down");
   },
 };
@@ -125,34 +122,25 @@ test("dailyCapReached: 上限超過で true（既定250を大きく超える初�
   assert.equal(await dailyCapReached({ store }), true);
 });
 
-test("dailyCapReached: 書き込み競合は楽観ロックでリトライして加算する", async () => {
-  const store = makeFakeStore();
-  const orig = store.setJSON.bind(store);
-  let firstWrite = true;
-  store.setJSON = async (k, v, o) => {
-    if (firstWrite) {
-      firstWrite = false;
-      return { modified: false }; // 競合を一度だけ発生させる
-    }
-    return orig(k, v, o);
-  };
-  assert.equal(await dailyCapReached({ store }), false);
-  const key = `day:${jstDateKey(Date.now())}`;
-  assert.equal(store.map.get(key).data.c, 1); // リトライ後に確かに書けている
-});
-
 test("dailyCapReached: Blobs 障害は既定で fail-closed（true=止める）", async () => {
   assert.equal(await dailyCapReached({ store: throwingStore }), true);
+});
+
+test("書き込みの通信が失敗したときは、日次キャップは止め、IP ごとの制限は通す", async () => {
+  const store = { getWithMetadata: async () => null, set: () => Promise.reject(new TypeError("fetch failed")) };
+  assert.equal(await dailyCapReached({ store }), true);
+  assert.equal(await ipRateLimited("1.2.3.4", Date.now(), store), false);
 });
 
 test("dailyCapReached: ローカル開発の Blobs 障害だけは通す（false）", async () => {
   assert.equal(await dailyCapReached({ localDev: true, store: throwingStore }), false);
 });
 
-test("ipRateLimited: 競合がリトライ上限に達したときのログに IP アドレスを出さない", async (t) => {
+test("ipRateLimited: 競合が続いて保存できなかったときのログに IP アドレスを出さない", async (t) => {
   const warn = t.mock.method(console, "warn", () => {});
+  t.mock.method(Math, "random", () => 0); // 再試行の待ち時間を 0 にする
   const store = makeFakeStore();
-  store.setJSON = async () => ({ modified: false });
+  store.set = async () => ({ modified: false });
   await ipRateLimited("203.0.113.5", Date.now(), store);
   assert.equal(warn.mock.callCount(), 1);
   assert.doesNotMatch(warn.mock.calls[0].arguments.join(" "), /203\.0\.113\.5/);

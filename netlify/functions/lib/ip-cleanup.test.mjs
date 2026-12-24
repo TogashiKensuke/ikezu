@@ -19,9 +19,9 @@ function makeTextStore(entries = {}, pageSize = 1000) {
     async getWithMetadata(key) {
       return map.has(key) ? { data: JSON.parse(map.get(key)), etag: map.get(key), metadata: {} } : null;
     },
-    async setJSON(key, value) {
-      map.set(key, JSON.stringify(value));
-      return { modified: true };
+    async set(key, text) {
+      map.set(key, text);
+      return { modified: true, etag: text };
     },
     async delete(key) {
       map.delete(key);
