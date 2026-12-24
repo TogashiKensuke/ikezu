@@ -59,7 +59,7 @@ ads: true
     <!-- 日次変換上限に達したときだけ app.js が表示（issue #20）。API を使わない既存ページへ案内する -->
     <div class="capnotice" id="capnotice" role="status" hidden>
       <p>本日の変換上限に達しました。今日はぎょうさんお越しやして、店じまいどす。明日またお試しください。</p>
-      <p>変換のいらん読みもの・遊びなら、まだご案内できますえ。</p>
+      <p>変換のいらん読みもの・遊びなら、まだご案内できますえ。上の例文ボタンも、このままお使いいただけます。</p>
       <nav class="next-links" aria-label="変換なしで楽しめるページ">
         <a class="main" href="/reibun/">シーン別の例文集</a>
         <a class="sub" href="/jiten/">京都のいけず一覧</a>
@@ -108,7 +108,7 @@ ads: true
       {%- for ex in examples %}
       {{ example(ex.honne, ex.ikezu) }}
       {%- endfor %}
-      <p class="ex-note">※ 例はイメージどす。実際の変換結果は入力ごとに変わります。</p>
+      <p class="ex-note">※ 例はイメージどす。実際の変換結果は入力ごとに変わります。ページ上部の例文ボタンは、あらかじめ用意したお返事をお出ししています。</p>
       <p class="ex-more"><a href="/reibun/" data-kaiyu="reibun">シーン別の例文集を見る</a></p>
       <p class="ex-more"><a href="/card/">場面別 京都弁フレーズカードを見る</a></p>
 

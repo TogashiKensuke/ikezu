@@ -23,7 +23,8 @@
   - 実装は `netlify/functions/convert.mjs`（薄い HTTP ハンドラ）＋ `netlify/functions/lib/*`
     （`anthropic` / `ratelimit` / `security` / `validation` に責務分割）。ルーティングは関数側の
     `export const config = { path: "/api/convert" }` で定義（`netlify.toml` に redirects 不要）。
-- モデル: 本番は `claude-haiku-4-5` (短文変換は Haiku で十分・最安)
+- モデル: 本番は `claude-haiku-5-5`・思考量 medium (短文変換は Haiku で十分・最安)。
+  プリセット例文は API を呼ばず `web/public/presets.mjs` の用意済みの答えを出す
 - ホスティング: **Netlify**。公開先は **サブドメイン `ikezu.gatowostudio.com`**。
   本家 gatowostudio.com（`C:\Dev\gatowo-studio`）と**同じ Netlify／同じ AdSense アカウント**配下。
 
@@ -50,13 +51,14 @@
 - **Anthropic Console で月間 spend limit を設定（公開前の必須ゲート）**。初期上限は月 1,000〜2,000 円、
   80% 到達で使用量アラート通知を設定。これは外部コンソール操作なので人手で実施する。
   spend limit は「赤字を防ぐ」のではなく**損失の上限を固定**するもの（最悪でも上限額で API が止まるだけ）。
-- **コスト目安**: 1 変換 ≈ **0.1〜0.2 円**（Haiku 4.5 = 入力 $1 / 出力 $5 per 1M tok、`max_tokens 256`上限＋短い出力＋入力50字上限＋
-  prompt caching 前提）。月 2,000 円上限 ≈ 約 7,000〜10,000 変換。通常利用（1 訪問 1 変換＋広告閲覧）なら
-  AdSense 収益と均衡〜微黒。**赤字化の主因は「レート制限なしの悪用」と「1PV で多数変換」**なので、
+- **コスト目安**: 1 変換 ≈ **0.02〜0.05 円**（2026-12-24 に 20 本で実測。Haiku 5.5 = 入力 $0.10 / 出力 $0.50 per 1M tok・155 円/ドル換算。
+  上側は prompt caching が外れたとき）。既定の日次キャップ 250 回/日なら月 150〜400 円ほど。通常利用（1 訪問 1 変換＋広告閲覧）なら
+  AdSense 収益と均衡〜微黒（旧単価 0.2 円台のときの評価）。**赤字化の主因は「レート制限なしの悪用」と「1PV で多数変換」**なので、
   レート制限を公開ゲートにする（`docs/decisions/0002-known-gaps.md` B 参照）。
-- 出力の短さは**システムプロンプト**で制御する。`max_tokens`(256) は「事故防止の天井」であって長さ制御ではない（途中切れは失敗扱いなので余裕を持たせる）。
+- 出力の短さは**システムプロンプト**で制御する。`max_tokens`(2048・思考の分を含む) は「事故防止の天井」であって長さ制御ではない（途中切れは失敗扱いなので余裕を持たせる）。
 - システムプロンプトに **prompt caching** (`cache_control`) を効かせる (固定部分が 90% 引き)。
-- `/api/convert` に **レート制限＋コスト天井**（実装済み・Netlify Blobs）。IPごと（既定 10分/10回）＋ **全体日次キャップ**（env `IKEZU_DAILY_CAP`・既定 250/日＝spend limit と整合）。超過は 429／503 で Anthropic を呼ばず課金ゼロ。Blobs 障害時は fail-open（最終防衛は spend limit）。⚠️ Netlify では Cloudflare のレート制限ルールは使えないため、bot の本命防御は Turnstile（フロント→関数で検証）。**Turnstile・Origin/Referer・spend limit は本番公開の必須ゲート**。詳細は `docs/decisions/0002-known-gaps.md`。
+  モデルごとに最小トークン数があり、下回ると黙って無効になる（Haiku 5.5 は 512、旧 Haiku 4.5 は 4,096 で効いていなかった）。モデルを変えるときは確認する。
+- `/api/convert` に **レート制限＋コスト天井**（実装済み・Netlify Blobs）。IPごと（既定 10分/10回）＋ **全体日次キャップ**（env `IKEZU_DAILY_CAP`・既定 250/日＝旧モデルの単価で決めた値・見直しは issue #37）。超過は 429／503 で Anthropic を呼ばず課金ゼロ。Blobs 障害時は fail-open（最終防衛は spend limit）。⚠️ Netlify では Cloudflare のレート制限ルールは使えないため、bot の本命防御は Turnstile（フロント→関数で検証）。**Turnstile・Origin/Referer・spend limit は本番公開の必須ゲート**。詳細は `docs/decisions/0002-known-gaps.md`。
 - 入力は **50 文字で上限チェック**（`MAX_INPUT_CHARS`・フロント `maxlength` と同期）。空入力・異常入力は弾く。
 
 ## デプロイ / 広告 決定事項（2026-05-25 確定）
@@ -91,7 +93,7 @@
   数え方: フレーズカードのシーン別ページ `/card/<scene>/` は対象外（`/card/` トップのみ 1 件。2026-12-22 決定・ADR-0004）。
 - 新しいページの URL は **`/name/` 形式**（Eleventy 既定・permalink を書かない）。既存の `/privacy.html` は URL を変えない。
   ページを足したら `web/_data/nav.json` にリンクを足す（フッターのサイト内ナビ）。front matter の項目は `base.njk` 冒頭を参照
-- 1 回の変換 = 1 API コール。無駄な多段呼び出しをしない。
+- 1 回の変換 = 1 API コール（プリセット例文は 0 回）。無駄な多段呼び出しをしない。
 - エラー時もユーザーには京都弁トーンのやわらかいメッセージを返す (世界観維持)。
 
 ## これからやること (詳細は SPEC.md)

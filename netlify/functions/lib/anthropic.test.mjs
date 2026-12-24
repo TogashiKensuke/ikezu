@@ -3,12 +3,37 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildAnthropicBody, parseIkezuResponse } from "./anthropic.mjs";
 
-test("buildAnthropicBody: モデル・max_tokens・キャッシュ設定がコスト要件どおり", () => {
+test("buildAnthropicBody: モデル・max_tokens・思考量・キャッシュ設定がコスト要件どおり", () => {
   const body = buildAnthropicBody("本音");
-  assert.equal(body.model, "claude-haiku-4-5");
-  assert.equal(body.max_tokens, 256);
+  assert.equal(body.model, "claude-haiku-5-5");
+  assert.equal(body.max_tokens, 2048);
   assert.equal(body.system[0].cache_control.type, "ephemeral");
-  assert.equal(body.messages[0].content, "本音");
+  assert.equal(body.output_config.effort, "medium");
+});
+
+test("buildAnthropicBody: 本音は変換対象としてタグで囲み、出力は ikezu だけの JSON に固定する", () => {
+  const body = buildAnthropicBody("それ前にも言いましたよね？");
+  assert.equal(body.messages[0].content, "<本音>それ前にも言いましたよね？</本音>");
+  assert.match(body.system[0].text, /<本音>タグで囲まれた変換対象/);
+  assert.equal(body.output_config.format.type, "json_schema");
+  assert.deepEqual(body.output_config.format.schema, {
+    type: "object",
+    properties: { ikezu: { type: "string" } },
+    required: ["ikezu"],
+    additionalProperties: false,
+  });
+});
+
+test("parseIkezuResponse: 先頭に思考ブロックがあっても本文だけを読む", () => {
+  const data = {
+    content: [{ type: "thinking", thinking: "", signature: "x" }, { type: "text", text: '{"ikezu":"おおきに"}' }],
+  };
+  assert.deepEqual(parseIkezuResponse(data), { ok: true, ikezu: "おおきに" });
+});
+
+test("parseIkezuResponse: モデルの拒否は、本文があっても ok:false (reason=refusal)", () => {
+  const data = { stop_reason: "refusal", content: [{ type: "text", text: "お答えできません" }] };
+  assert.deepEqual(parseIkezuResponse(data), { ok: false, reason: "refusal" });
 });
 
 test("parseIkezuResponse: 正常な JSON 出力から ikezu を取り出す", () => {
@@ -21,9 +46,9 @@ test("parseIkezuResponse: コードフェンス付きでも除去して取り出
   assert.deepEqual(parseIkezuResponse(data), { ok: true, ikezu: "おおきに" });
 });
 
-test("parseIkezuResponse: 非JSONの素テキストはそのまま採用", () => {
-  const data = { content: [{ type: "text", text: "ええ覚悟どすなぁ" }] };
-  assert.deepEqual(parseIkezuResponse(data), { ok: true, ikezu: "ええ覚悟どすなぁ" });
+test("parseIkezuResponse: 非JSONの素テキストは ok:false（返事や断り文をいけずとして出さない）", () => {
+  const data = { content: [{ type: "text", text: "何を指しているのか分かりかねます。" }] };
+  assert.deepEqual(parseIkezuResponse(data), { ok: false, reason: "unparseable" });
 });
 
 test("parseIkezuResponse: 前置き文＋JSON でも JSON 部分だけ取り出す", () => {

@@ -6,6 +6,7 @@
 const TURNSTILE_SITEKEY = "0x4AAAAAADXBX8lG3dzLOLlg"; // 本番 sitekey（公開可・ikezu.gatowostudio.com）
 
 import { convertErrorMessage, isDailyCapResponse } from "/convert-error.mjs";
+import { PRESETS, presetAnswer } from "/presets.mjs";
 import { loadCardFonts, shareResultCard } from "/result-card.mjs";
 import { IMAGE_ERROR, SITE_URL } from "/share-image.js";
 
@@ -59,25 +60,42 @@ if (TURNSTILE_SITEKEY) {
 }
 
 // ── プリセット例文（タップで即変換）────────────────────────────
-const PRESETS = [
-  "それ前にも言いましたよね？", "確認してくださいと言ったはずですが",
-  "今その話する必要ある？", "仕事が遅くて毎回こっちが尻拭いしてる", "あなたは口だけですね",
-];
 const presetBox = $("presets");
-PRESETS.forEach((p) => {
+PRESETS.forEach(({ honne }) => {
   const b = document.createElement("button");
   b.className = "chip";
-  b.textContent = p;
-  b.onclick = () => { $("input").value = p; updateCount(); convert(); };
+  b.textContent = honne;
+  b.onclick = () => { $("input").value = honne; updateCount(); convert(); };
   presetBox.appendChild(b);
 });
 
-// ── 変換（1 入力 = 1 API コール）────────────────────────────────
+// ── 変換（例文は API なし、それ以外は 1 入力 = 1 API コール）────────────────────────────────
 let busy = false;
 let lastHonne = ""; // 直近に変換した本音（シェア文・シェア画像に対比で載せる）
+function clearOutput() {
+  $("err").textContent = "";
+  $("result").classList.remove("show");
+  $("capnotice").hidden = true;
+  $("sharestatus").textContent = "";
+}
+function showResult(honne, ikezu) {
+  $("ikezu").textContent = ikezu;
+  lastHonne = honne; // この本音から生まれた結果、として記録
+  $("result").classList.add("show");
+  loadCardFonts(honne, ikezu); // 画像シェアの準備（待たない）
+}
 async function convert() {
   const text = $("input").value.trim();
   if (!text || busy) return;
+
+  // プリセットの本音は API を呼ばず、用意済みの答えを出す
+  const prepared = presetAnswer(text, $("ikezu").textContent);
+  if (prepared) {
+    clearOutput();
+    showResult(text, prepared);
+    trackEvent("convert_preset"); // 日次上限の監視に使う convert とは分けて数える
+    return;
+  }
 
   // Turnstile 有効時はトークンを取得。interaction-only では可視チェックが無いので、
   // 未取得/期限切れ時は裏で再チャレンジを仕込み「もう一度」を促す。
@@ -93,8 +111,7 @@ async function convert() {
 
   busy = true;
   $("btn").disabled = true; $("btn").textContent = "ただいま思案中どす…";
-  $("err").textContent = ""; $("result").classList.remove("show"); $("capnotice").hidden = true;
-  $("sharestatus").textContent = "";
+  clearOutput();
   let received = false;
   let data = null;
   try {
@@ -114,10 +131,7 @@ async function convert() {
       return;
     }
     if (!res.ok || !data?.ikezu) throw new Error(`変換結果が無い応答（HTTP ${res.status}）`);
-    $("ikezu").textContent = data.ikezu;
-    lastHonne = text; // この本音から生まれた結果、として記録
-    $("result").classList.add("show");
-    loadCardFonts(lastHonne, data.ikezu); // 画像シェアの準備（待たない）
+    showResult(text, data.ikezu);
     trackEvent("convert"); // 変換成功（回数のみ・本音テキストは送らない）
   } catch (e) {
     console.error("[convert]", e); // 画面には出さないので、原因はここに残す

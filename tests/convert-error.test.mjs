@@ -3,6 +3,7 @@ import { test, mock, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { DAILY_CAP_CODE, convertErrorMessage } from "../web/public/convert-error.mjs";
+import { PRESETS } from "../web/public/presets.mjs";
 
 // オーナー承認済みの文言（2026-12-24）。変えるときはオーナーの確認が要る
 const NETWORK_MESSAGE = "つながりが悪いようどす。電波を確かめて、もういっぺん試しておくれやす。";
@@ -17,7 +18,8 @@ test("応答を受け取れなければ通信の案内、受け取れたらサ�
 });
 
 // ── 画面の挙動 ── 本物の app.js を、DOM・Turnstile・fetch の代役の上で動かす。
-// 「エラーの後にもう一度変換できる」はボタンの復帰とトークンの取り直しまで通さないと確かめられないため、ソースの照合では済ませない
+// 「エラーの後にもう一度変換できる」はボタンの復帰とトークンの取り直しまで通さないと確かめられないため、ソースの照合では済ませない。
+// 例文ボタンの画面テストも、この代役を使うためここに置く
 const publicDir = new URL("../web/public/", import.meta.url);
 const saved = {};
 function stub(name, value) {
@@ -129,4 +131,26 @@ test("日次上限の 503 はエラー文を出さず、上限の案内を出す
   await convertWith(json({ error: "店じまいどす。", code: DAILY_CAP_CODE }, 503));
   assert.equal($("err").textContent, "");
   assert.equal($("capnotice").hidden, false);
+});
+
+test("例文の本音は、上限到達後でも API と Turnstile を使わずに答え、convert とは別に数える", async () => {
+  await convertWith(json({ error: "店じまいどす。", code: DAILY_CAP_CODE }, 503));
+  const events = [];
+  window.gtag = (...args) => events.push(args);
+  window.turnstile.getResponse = () => assert.fail("Turnstile を使っている");
+  $("sharestatus").textContent = "前の案内";
+  const [{ honne, answers }] = PRESETS;
+  $("input").value = honne;
+  await $("btn").onclick();
+  assert.ok(answers.includes($("ikezu").textContent));
+  assert.equal($("result").classList.contains("show"), true);
+  assert.equal($("capnotice").hidden, true);
+  assert.equal($("err").textContent, "");
+  assert.deepEqual(sentTokens, ["token-1"], "例文で API を呼んでいる");
+  assert.deepEqual(events, [["event", "convert_preset"]]);
+  assert.equal($("sharestatus").textContent, "", "前の結果のシェア案内が残っている");
+  let shared;
+  window.open = (url) => { shared = new URL(url).searchParams.get("text"); };
+  $("share").onclick();
+  assert.ok(shared.includes(honne) && shared.includes($("ikezu").textContent), "シェア文が例文の結果と違う");
 });
