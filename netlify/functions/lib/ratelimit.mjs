@@ -147,25 +147,33 @@ export async function ipRateLimited(ip, now = Date.now(), store) {
 
 // 全体の日次変換数キャップ（お金の天井）。課金が発生し得る Anthropic 呼び出しの直前に一度だけ呼ぶ
 // （予約方式: 課金されない 4xx/5xx も数えるため天井としては安全側に振れる）。
+// 戻り値は "ok"（通してよい）/ "limited"（上限。超過を読めていれば、保存に失敗してもこちら）/ "unavailable"（障害。回数を読めないか、保存の通信に失敗した）。変換してよいのは "ok" だけ。
 // 支出保護を最優先する方針なので、Blobs 障害時は fail-CLOSED（天井不明なら止める）。localDev のときだけ通す。
 // ⚠️ 書き込みを拒否されただけでは止めない（オーナー決定・ADR-0002 残トレードオフ①）。
-export async function dailyCapReached({ localDev = false, now = Date.now(), store } = {}) {
+export async function checkDailyCap({ localDev = false, now = Date.now(), store } = {}) {
+  let overCap = false;
   try {
     store = store || (await getRateStore());
     const date = jstDateKey(now);
     const { value, limited } = await updateBlobJson(store, `day:${date}`, (data) => {
       const { limited, count } = evaluateDailyCap(data ? data.c : 0);
+      overCap = limited;
       return { value: { c: count }, limited };
     });
     // 続けて変換しても数字が増えなければ、書き込みが保存されていない（確かめ方は docs/daily-cap-monitoring.md）。
     console.log(`[convert] 日次カウンタ: ${date} ${value.c}`);
-    return limited;
+    return limited ? "limited" : "ok";
   } catch (e) {
     if (localDev) {
       console.warn("[convert] 日次キャップ用 Blobs 利用不可 — dev のため通す:", e && e.message);
-      return false;
+      return "ok";
+    }
+    if (overCap) {
+      // 上限を超えた回数は読めているので、保存に失敗しても判定は変わらない。
+      console.warn("[convert] 上限到達後の回数を保存できなかった:", e?.name);
+      return "limited";
     }
     console.error("[convert] 日次キャップ用 Blobs 障害（fail-closed・支出保護優先）:", e);
-    return true;
+    return "unavailable";
   }
 }

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { DAILY_CAP_CODE, convertErrorMessage } from "../web/public/convert-error.mjs";
 import { PRESETS } from "../web/public/presets.mjs";
+import { convertInProduction } from "./convert-in-production.mjs";
 
 // オーナー承認済みの文言（2026-12-24）。変えるときはオーナーの確認が要る
 const NETWORK_MESSAGE = "つながりが悪いようどす。電波を確かめて、もういっぺん試しておくれやす。";
@@ -127,11 +128,21 @@ for (const [name, reply, message] of [
   });
 }
 
-test("日次上限の 503 はエラー文を出さず、上限の案内を出す", async () => {
-  await convertWith(json({ error: "店じまいどす。", code: DAILY_CAP_CODE }, 503));
-  assert.equal($("err").textContent, "");
-  assert.equal($("capnotice").hidden, false);
-});
+// 応答は本物の関数に作らせ、関数と画面のつながりまで確かめる（issue #52）
+for (const [name, situation, expected] of [
+  ["上限到達", { usedToday: 250 }, { err: "", capnoticeHidden: false, events: [["event", "convert_daily_cap"]] }],
+  ["Blobs 障害", { blobsDown: true }, { err: "ただいま準備中どす。少し待っておくれやす。", capnoticeHidden: true, events: [] }],
+]) {
+  test(`${name}で止まったとき、画面の案内と計測が状況に合う`, async () => {
+    for (const method of ["log", "warn"]) mock.method(console, method, () => {});
+    const { response } = await convertInProduction(situation);
+    const events = [];
+    window.gtag = (...args) => events.push(args);
+    await convertWith(() => response);
+    assert.deepEqual({ err: $("err").textContent, capnoticeHidden: $("capnotice").hidden, events }, expected);
+    assert.equal($("btn").disabled, false);
+  });
+}
 
 test("例文の本音は、上限到達後でも API と Turnstile を使わずに答え、convert とは別に数える", async () => {
   await convertWith(json({ error: "店じまいどす。", code: DAILY_CAP_CODE }, 503));
