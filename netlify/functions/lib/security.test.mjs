@@ -32,3 +32,13 @@ test("verifyTurnstile: 鍵なしは既定で拒否し、ローカル開発だけ
   assert.equal(await verifyTurnstile("token", "203.0.113.5", { localDev: true }), true);
   assert.equal(fetchMock.mock.callCount(), 0);
 });
+
+test("verifyTurnstile: トークンが無ければ確認先を呼ばずに拒否し、ログに残す", async (t) => {
+  process.env.TURNSTILE_SECRET = "dummy";
+  t.after(() => { delete process.env.TURNSTILE_SECRET; });
+  const warn = t.mock.method(console, "warn", () => {});
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => Response.json({ success: true }));
+  assert.equal(await verifyTurnstile(undefined, "203.0.113.5"), false);
+  assert.equal(fetchMock.mock.callCount(), 0);
+  assert.deepEqual(warn.mock.calls.map((c) => c.arguments), [["[convert] Turnstile のトークンが無い"]]);
+});

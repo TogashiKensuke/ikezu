@@ -5,7 +5,13 @@
 // ※ 両方そろって初めて有効。片方だけだと正規ユーザーが弾かれる。空なら Turnstile 無効（開発状態）。
 const TURNSTILE_SITEKEY = "0x4AAAAAADXBX8lG3dzLOLlg"; // 本番 sitekey（公開可・ikezu.gatowostudio.com）
 
-import { convertErrorMessage, isDailyCapResponse, isUnavailableResponse } from "/convert-error.mjs";
+import {
+  convertErrorMessage,
+  isAiFailedResponse,
+  isDailyCapResponse,
+  isTurnstileRejectedResponse,
+  isUnavailableResponse,
+} from "/convert-error.mjs";
 import { PRESETS, presetAnswer } from "/presets.mjs";
 import { loadCardFonts, shareResultCard } from "/result-card.mjs";
 import { IMAGE_ERROR, SITE_URL } from "/share-image.js";
@@ -44,19 +50,41 @@ updateCount();
 // ── Cloudflare Turnstile ────────────────────────────────────────
 // 空のままだとウィジェットは出ず、トークンも送らない（＝Turnstile 無効・初期/開発状態）。
 let cfWidgetId = null;
+// 部品の読み込み・表示・確認が失敗したか。読み込み中や確認中（待てば使える）は false。確認が通るか、部品をやり直すと false に戻る（部品が無ければ true のまま）
+let turnstileFailed = false;
+const markTurnstileFailed = () => { turnstileFailed = true; }; // 値を返さない（true を返すと、Turnstile が警告を出さなくなる）
 if (TURNSTILE_SITEKEY) {
   window.onTurnstileLoad = () => {
-    cfWidgetId = window.turnstile.render("#cf", {
-      sitekey: TURNSTILE_SITEKEY,
-      // 通常は非表示・裏で検証。チャレンジに操作が要る時だけウィジェット表示（毎回の「くるくる」を抑える）
-      appearance: "interaction-only",
-    });
+    try {
+      cfWidgetId = window.turnstile.render("#cf", {
+        sitekey: TURNSTILE_SITEKEY,
+        // 通常は非表示・裏で検証。チャレンジに操作が要る時だけウィジェット表示（毎回の「くるくる」を抑える）
+        appearance: "interaction-only",
+        callback: () => { turnstileFailed = false; },
+        "error-callback": markTurnstileFailed,
+        "unsupported-callback": markTurnstileFailed,
+      }) ?? null;
+      if (cfWidgetId === null) markTurnstileFailed(); // 例外を投げずに ID を返さないこともある
+    } catch (e) {
+      markTurnstileFailed();
+      throw e;
+    }
   };
   const s = document.createElement("script");
   s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad";
   s.async = true;
   s.defer = true;
+  s.onerror = markTurnstileFailed;
   document.head.appendChild(s);
+}
+// 部品が無い（cfWidgetId が null の）まま Turnstile を呼ぶと例外になるので、次の 2 つを通して使う
+function getTurnstileToken() {
+  return cfWidgetId === null ? undefined : window.turnstile.getResponse(cfWidgetId);
+}
+function resetTurnstile() {
+  if (cfWidgetId === null) return;
+  turnstileFailed = false;
+  window.turnstile.reset(cfWidgetId);
 }
 
 // ── プリセット例文（タップで即変換）────────────────────────────
@@ -106,9 +134,10 @@ async function convert() {
   // 未取得/期限切れ時は裏で再チャレンジを仕込み「もう一度」を促す。
   let turnstileToken;
   if (TURNSTILE_SITEKEY) {
-    turnstileToken = window.turnstile?.getResponse(cfWidgetId);
+    turnstileToken = getTurnstileToken();
     if (!turnstileToken) {
-      window.turnstile?.reset(cfWidgetId);
+      if (turnstileFailed) trackEvent("convert_turnstile_failed"); // 確認中なだけのときは送らない（計測は回数のみ）。次の行で状態が消えるので先に数える
+      resetTurnstile();
       $("err").textContent = "確認中どす。もういっぺん押しておくれやす。";
       return;
     }
@@ -140,6 +169,9 @@ async function convert() {
       showStoppedNotice({ capReached: false });
       trackEvent("convert_unavailable");
     }
+    // 画面は通常のエラー文のまま、理由ごとに数える（計測は回数のみ）
+    if (isTurnstileRejectedResponse(res.status, data)) trackEvent("convert_turnstile_rejected");
+    if (isAiFailedResponse(res.status, data)) trackEvent("convert_ai_failed");
     if (!res.ok || !data?.ikezu) throw new Error(`変換結果が無い応答（HTTP ${res.status}）`);
     showResult(text, data.ikezu);
     trackEvent("convert"); // 変換成功（回数のみ・本音テキストは送らない）
@@ -148,7 +180,7 @@ async function convert() {
     $("err").textContent = convertErrorMessage({ received, data });
   } finally {
     // Turnstile トークンは使い捨て。次の変換に備えてリセット
-    if (TURNSTILE_SITEKEY) window.turnstile?.reset(cfWidgetId);
+    resetTurnstile();
     busy = false; $("btn").disabled = false; $("btn").textContent = "いけずに変換する";
   }
 }
@@ -200,7 +232,7 @@ document.querySelectorAll("[data-kaiyu]").forEach((a) => {
 
 // ── Google Analytics 4 — イベント計測 ───────────────────────────
 // 基本タグ（gtag.js）と Consent Mode v2 は web/public/ga.js（各ページの <head>）で読み込む。ここでは ikezu
-// 固有のイベント（変換/コピー/シェア/回遊リンクの回数）だけを送る。測定ID 未設定時も gtag は定義済みで、イベントは
+// 固有のイベント（変換とその失敗/コピー/シェア/回遊リンクの回数）だけを送る。測定ID 未設定時も gtag は定義済みで、イベントは
 // dataLayer に積まれるが送信側（gtag.js）が無いので破棄される（無害）。
 // ⚠️ 本音テキストは送らない（プライバシーポリシーの「保存しない・記録しない」と整合させる）。
 function trackEvent(name) {

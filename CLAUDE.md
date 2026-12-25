@@ -21,7 +21,7 @@
   - ブラウザ → `POST /api/convert` → 関数内で Claude API を呼ぶ
   - **API キーは関数の環境変数 `ANTHROPIC_API_KEY` のみ。クライアントには絶対に出さない。**
   - 変換の実装は `netlify/functions/convert.mjs`（薄い HTTP ハンドラ）＋ `netlify/functions/lib/*`
-    （`anthropic` / `ratelimit` / `security` / `validation` に責務分割。掃除のロジックは `ip-cleanup`）。ルーティングは関数側の
+    （`anthropic` / `log` / `ratelimit` / `security` / `validation` に責務分割。掃除のロジックは `ip-cleanup`）。ルーティングは関数側の
     `export const config = { path: "/api/convert" }` で定義（`netlify.toml` に redirects 不要）。
 - モデル: 本番は `claude-haiku-5-5`・思考量 medium (短文変換は Haiku で十分・最安)。
   プリセット例文は API を呼ばず `web/public/presets.mjs` の用意済みの答えを出す
