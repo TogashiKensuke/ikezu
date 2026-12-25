@@ -101,7 +101,7 @@
 - 広告: `ADSENSE_UNITS` で slot を設定した手動ユニット（結果直下・記事内）の表示。
 - OGP: X / Facebook のカードバリデータで `ogp.png` が出るか。
 - Turnstile: secret 設定時、変換にトークン検証がかかるか。
-- GA4: リアルタイムレポートに自分のアクセスが出るか。変換すると `convert` イベント（例文ボタンは `convert_preset`）、コピー/シェアで `copy_ikezu`/`share` イベントが記録されるか（EEA 以外なら同意なしで即計測）。
+- GA4: リアルタイムレポートに自分のアクセスが出るか。変換すると `convert` イベント（例文ボタンは `convert_preset`）、コピー/シェアで `copy_ikezu`/`share` イベント、「コピー」の後に出る「本音とリンクも付けてコピー」で `copy_with_link` イベントが記録されるか（EEA 以外なら同意なしで即計測）。
 - GA4（EEA）: VPN 等で EEA から接続し、**CMP の同意を「許可」した後**にリアルタイムへ出るか確認（出なければ CMP の Consent Mode 連携が未設定＝§5-4 の異常ケース）。
 
 ## ロールバック
