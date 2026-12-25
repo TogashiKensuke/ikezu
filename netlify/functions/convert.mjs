@@ -2,7 +2,7 @@
 // POST /api/convert   body: { "text": "本音(標準語)", "turnstileToken"?: "..." }  ->  { "ikezu": "..." }
 //
 // このファイルは「HTTP エンドポイント」の薄いオーケストレーション層。
-// 個別ロジックは netlify/functions/lib/* に分離（anthropic / ratelimit / security / validation）。
+// 個別ロジックは netlify/functions/lib/* に分離（anthropic / log / ratelimit / security / validation）。
 // API キーは環境変数 ANTHROPIC_API_KEY からのみ読む。クライアントには絶対に出さない。
 
 import { validateInput } from "./lib/validation.mjs";
@@ -10,9 +10,11 @@ import { isAllowedOrigin, clientIp, isLocalDev, verifyTurnstile } from "./lib/se
 import { ipRateLimited, checkDailyCap } from "./lib/ratelimit.mjs";
 import { requestIkezu } from "./lib/anthropic.mjs";
 
-// 変換を止めた 503 の理由を画面が見分けるための識別子。フロント web/public/convert-error.mjs と同期。
+// 変換できなかった理由を画面が見分けるための識別子。フロント web/public/convert-error.mjs と同期。
 export const DAILY_CAP_CODE = "daily_cap"; // 日次キャップ到達
 export const UNAVAILABLE_CODE = "unavailable"; // Blobs 障害か API キー未設定。どちらかは応答に出さず、関数のログで見分ける
+export const TURNSTILE_REJECTED_CODE = "turnstile_rejected"; // 人の確認で断った 403。許可外オリジンの 403 には付けない
+export const AI_FAILED_CODE = "ai_failed"; // Claude API の失敗の 502。Netlify 自身が返す 502 には付かない
 
 function json(obj, status) {
   return new Response(JSON.stringify(obj), {
@@ -48,7 +50,7 @@ export default async (req, context) => {
   if (await ipRateLimited(ip)) return json({ error: "ちょっと急ぎすぎどす。少し待っておくれやす。" }, 429);
 
   if (!(await verifyTurnstile(body.turnstileToken, ip, { localDev }))) {
-    return json({ error: "確認に失敗しましたわ。もういっぺん試しておくれやす。" }, 403);
+    return json({ error: "確認に失敗しましたわ。もういっぺん試しておくれやす。", code: TURNSTILE_REJECTED_CODE }, 403);
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -73,7 +75,7 @@ export default async (req, context) => {
       badjson: "変換に失敗しましたわ。もういっぺん試しておくれやす。",
       empty: "うまい言葉が浮かばへんかったみたい。もういっぺん試しておくれやす。",
     };
-    return json({ error: messages[result.kind] || messages.upstream }, 502);
+    return json({ error: messages[result.kind] || messages.upstream, code: AI_FAILED_CODE }, 502);
   }
 
   return json({ ikezu: result.ikezu }, 200);

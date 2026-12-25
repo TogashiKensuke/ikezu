@@ -2,19 +2,18 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import {
-  DAILY_CAP_CODE as clientDailyCapCode,
-  UNAVAILABLE_CODE as clientUnavailableCode,
-  isDailyCapResponse,
-  isUnavailableResponse,
-} from "../web/public/convert-error.mjs";
-import { DAILY_CAP_CODE as serverDailyCapCode, UNAVAILABLE_CODE as serverUnavailableCode } from "../netlify/functions/convert.mjs";
+import * as client from "../web/public/convert-error.mjs";
+import * as server from "../netlify/functions/convert.mjs";
 
-test("識別子はサーバーとフロントで一致する。上限到達は daily_cap のまま、障害とは別の値", () => {
-  assert.equal(clientDailyCapCode, serverDailyCapCode);
-  assert.equal(clientDailyCapCode, "daily_cap");
-  assert.equal(clientUnavailableCode, serverUnavailableCode);
-  assert.notEqual(clientUnavailableCode, clientDailyCapCode);
+const { DAILY_CAP_CODE: serverDailyCapCode, UNAVAILABLE_CODE: serverUnavailableCode } = server;
+const { isDailyCapResponse, isUnavailableResponse } = client;
+
+test("サーバーの識別子はすべてフロントにもあり、値がそろい、互いに違う", () => {
+  const codes = (module) => Object.fromEntries(Object.entries(module).filter(([name]) => name.endsWith("_CODE")));
+  assert.deepEqual(codes(client), codes(server));
+  const values = Object.values(codes(server));
+  assert.equal(new Set(values).size, values.length);
+  assert.equal(server.DAILY_CAP_CODE, "daily_cap");
 });
 
 test("日次キャップの 503 だけを案内の対象にし、他のエラーは従来表示のまま", () => {

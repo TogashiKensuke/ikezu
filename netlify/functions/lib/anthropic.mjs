@@ -2,6 +2,8 @@
 //
 // ⚠️ SYSTEM_PROMPT はアプリの中核資産。このファイルが唯一の正（CLAUDE.md は参照のみで全文は転記しない）。
 
+import { errorLabel, safeErrorCode } from "./log.mjs";
+
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const MODEL = "claude-haiku-5-5";
 // 出力長は SYSTEM_PROMPT（短く一言）で制御する。max_tokens は「事故防止の天井」であって長さ制御ではない
@@ -103,6 +105,21 @@ export function parseIkezuResponse(data) {
   return { ok: true, ikezu: ikezu.trim() };
 }
 
+// エラー応答の種類（error.type）を読む。本文の message は入力文を含み得るので使わない。
+// 本文が届ききらないときは、待ち続けて 502 を返せなくならないように 1 秒であきらめる。
+const ERROR_BODY_TIMEOUT_MS = 1000;
+async function readErrorType(res) {
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(resolve, ERROR_BODY_TIMEOUT_MS); });
+  try {
+    return (await Promise.race([res.json(), timeout]))?.error?.type;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // 本音テキストを Anthropic に投げて「いけず発言」を得る。
 // 戻り値: 成功 {ok:true, ikezu} / 失敗 {ok:false, kind}。
 //   kind は呼び出し側がユーザー向けメッセージを出し分けるために使う:
@@ -120,18 +137,18 @@ export async function requestIkezu(text, apiKey) {
       body: JSON.stringify(buildAnthropicBody(text)),
     });
   } catch (e) {
-    console.error("[convert] Anthropic への接続失敗:", e);
+    console.error("[convert] Anthropic への接続失敗:", errorLabel(e));
     return { ok: false, kind: "upstream" };
   }
   if (!res.ok) {
-    console.error(`[convert] Anthropic が ${res.status} を返した`);
+    console.error(`[convert] Anthropic が ${res.status} を返した (error.type=${safeErrorCode(await readErrorType(res))})`);
     return { ok: false, kind: "upstream" };
   }
   let data;
   try {
     data = await res.json();
   } catch (e) {
-    console.error("[convert] Anthropic 応答の JSON パース失敗:", e);
+    console.error("[convert] Anthropic 応答の JSON パース失敗:", errorLabel(e));
     return { ok: false, kind: "badjson" };
   }
   const parsed = parseIkezuResponse(data);

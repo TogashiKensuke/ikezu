@@ -2,7 +2,7 @@
 import { test, mock, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { DAILY_CAP_CODE, UNAVAILABLE_CODE, convertErrorMessage } from "../web/public/convert-error.mjs";
+import { AI_FAILED_CODE, DAILY_CAP_CODE, TURNSTILE_REJECTED_CODE, UNAVAILABLE_CODE, convertErrorMessage } from "../web/public/convert-error.mjs";
 import { PRESETS } from "../web/public/presets.mjs";
 import { convertInProduction } from "./convert-in-production.mjs";
 
@@ -27,7 +27,7 @@ function stub(name, value) {
   saved[name] ??= Object.getOwnPropertyDescriptor(globalThis, name) ?? null;
   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 }
-let elements, replies, sentTokens, loads = 0;
+let elements, replies, sentTokens, resets, widget, script, loads = 0;
 
 function fakeElement() {
   const classes = new Set();
@@ -65,15 +65,20 @@ beforeEach(async () => {
   elements = new Map();
   replies = [];
   sentTokens = [];
+  resets = [];
   let token = 1;
   stub("window", {
-    turnstile: { getResponse: () => `token-${token}`, reset: () => { token++; } },
+    turnstile: {
+      render: (_, params) => { widget = params; return "widget-1"; },
+      getResponse: () => `token-${token}`,
+      reset: (id) => { resets.push(id); token++; },
+    },
   });
   stub("document", {
     getElementById: $,
     createElement: fakeElement,
     querySelectorAll: () => [],
-    head: { appendChild() {} },
+    head: { appendChild: (el) => { script = el; } },
   });
   stub("fetch", async (url, init) => {
     assert.equal(url, "/api/convert");
@@ -81,6 +86,7 @@ beforeEach(async () => {
     return replies.shift()();
   });
   await openScreen();
+  window.onTurnstileLoad(); // 確認の部品が読み込めた状態から始める
 });
 afterEach(() => {
   mock.restoreAll();
@@ -96,6 +102,13 @@ const offline = () => { throw new TypeError("Failed to fetch"); };
 const cutMidway = () => new Response(new ReadableStream({
   start: (controller) => controller.error(new TypeError("network error")),
 }));
+
+// gtag に渡した引数のすべてを記録する
+function recordEvents() {
+  const events = [];
+  window.gtag = (...args) => events.push(args);
+  return events;
+}
 
 async function convertWith(reply) {
   replies.push(reply);
@@ -144,8 +157,7 @@ for (const [name, situation, expected] of [
   test(`${name}で止まったとき、画面の案内と計測が状況に合う`, async () => {
     for (const method of ["log", "warn"]) mock.method(console, method, () => {});
     const { response } = await convertInProduction(situation);
-    const events = [];
-    window.gtag = (...args) => events.push(args);
+    const events = recordEvents();
     await convertWith(() => response);
     const screen = {
       err: $("err").textContent,
@@ -162,6 +174,107 @@ for (const [name, situation, expected] of [
   });
 }
 
+// ── 計測だけを足した失敗（issue #58）。案内文は元のまま、理由ごとに名前だけを送る ──
+const CHECKING_MESSAGE = "確認中どす。もういっぺん押しておくれやす。";
+
+for (const [name, situation, err, event] of [
+  ["人の確認で断った 403", { turnstile: () => Response.json({ success: false }) }, "確認に失敗しましたわ。もういっぺん試しておくれやす。", "convert_turnstile_rejected"],
+  ["Claude API の失敗の 502", { anthropic: () => new Response("", { status: 529 }) }, "ただいま思案中どす。少し待っておくれやす。", "convert_ai_failed"],
+]) {
+  test(`${name}: 案内文は変えず、${event} だけを送る`, async () => {
+    for (const method of ["log", "warn"]) mock.method(console, method, () => {});
+    const { response } = await convertInProduction(situation);
+    const events = recordEvents();
+    await convertWith(() => response);
+    assert.equal($("err").textContent, err);
+    assert.equal($("capnotice").hidden, true);
+    assert.deepEqual(events, [["event", event]]);
+  });
+}
+
+for (const [name, reply] of [
+  ["許可外オリジンの 403", json({ error: "どちらさんどす？" }, 403)],
+  ["Netlify 自身が返す 502", () => new Response("Internal Error", { status: 502 })],
+  ["識別子の無い JSON の 502", json({ error: "x" }, 502)],
+  ["番号と識別子が食い違う応答", json({ error: "x", code: AI_FAILED_CODE }, 403)],
+  ["番号と識別子が食い違う応答（逆）", json({ error: "x", code: TURNSTILE_REJECTED_CODE }, 502)],
+  ["IP ごとの制限の 429", json({ error: "x" }, 429)],
+  ["通信断", offline],
+]) {
+  test(`${name}では、障害のイベントを送らない`, async () => {
+    const events = recordEvents();
+    await convertWith(reply);
+    assert.deepEqual(events, []);
+  });
+}
+
+// 確認の部品の失敗。どれも変換 API は呼ばれない
+const noToken = () => { window.turnstile.getResponse = () => undefined; };
+for (const [name, breakWidget] of [
+  ["スクリプトを読み込めない", async () => { delete window.turnstile; await openScreen(); script.onerror(); }],
+  ["表示の処理が例外で終わる", async () => {
+    window.turnstile.render = () => { throw new Error("render"); };
+    window.turnstile.getResponse = window.turnstile.reset = () => assert.fail("部品が無いのに呼んでいる");
+    await openScreen();
+    assert.throws(() => window.onTurnstileLoad(), /render/);
+  }],
+  ["表示の処理が部品を返さない", async () => {
+    window.turnstile.render = () => undefined;
+    window.turnstile.getResponse = window.turnstile.reset = () => assert.fail("部品が無いのに呼んでいる");
+    await openScreen();
+    window.onTurnstileLoad();
+  }],
+  ["確認がエラーで終わる", () => { noToken(); widget["error-callback"]("300010"); }],
+  ["ブラウザが対応していない", () => { noToken(); widget["unsupported-callback"](); }],
+]) {
+  test(`確認の部品: ${name} → 案内文は変えず、convert_turnstile_failed だけを送る`, async () => {
+    await breakWidget();
+    const events = recordEvents();
+    await convertWith(offline);
+    assert.equal($("err").textContent, CHECKING_MESSAGE);
+    assert.deepEqual(events, [["event", "convert_turnstile_failed"]]);
+    assert.deepEqual(sentTokens, []);
+  });
+}
+
+for (const [name, wait] of [
+  ["読み込み中", async () => { delete window.turnstile; await openScreen(); }],
+  ["確認中", noToken],
+  ["失敗のあと確認が通り、次の確認を待っている", () => { noToken(); widget["error-callback"]("300010"); widget.callback("token"); }],
+]) {
+  test(`確認の部品: ${name}なら、待てば使えるのでイベントを送らない`, async () => {
+    await wait();
+    const events = recordEvents();
+    await convertWith(offline);
+    assert.equal($("err").textContent, CHECKING_MESSAGE);
+    assert.deepEqual(events, []);
+  });
+}
+
+test("確認の部品: 失敗のあとに押すと確認をやり直し、やり直しの間は数えず、また失敗すれば数える", async () => {
+  noToken();
+  const events = recordEvents();
+  widget["error-callback"]("300010");
+  await convertWith(offline);
+  await convertWith(offline);
+  assert.deepEqual(resets, ["widget-1", "widget-1"]);
+  assert.equal(events.length, 1);
+  widget["error-callback"]("300010");
+  await convertWith(offline);
+  assert.equal(events.length, 2);
+});
+
+test("確認の部品: エラーのあとでもトークンがあれば、これまでどおり変換する", async () => {
+  widget["error-callback"]("300010");
+  const events = recordEvents();
+  await convertWith(json({ ikezu: "ええ時計してはりますなぁ。" }, 200));
+  assert.deepEqual(events, [["event", "convert"]]);
+});
+
+test("確認の部品: エラーの知らせに値を返さない（返すと Turnstile が警告を出さなくなる）", () => {
+  assert.equal(widget["error-callback"]("300010"), undefined);
+});
+
 test("障害と上限が続けて起きても、案内は後のほうに合う", async () => {
   await convertWith(json({ error: "準備中どす。", code: UNAVAILABLE_CODE }, 503));
   await convertWith(json({ error: "店じまいどす。", code: DAILY_CAP_CODE }, 503));
@@ -174,8 +287,7 @@ test("障害と上限が続けて起きても、案内は後のほうに合う",
 
 test("例文の本音は、上限到達後でも API と Turnstile を使わずに答え、convert とは別に数える", async () => {
   await convertWith(json({ error: "店じまいどす。", code: DAILY_CAP_CODE }, 503));
-  const events = [];
-  window.gtag = (...args) => events.push(args);
+  const events = recordEvents();
   window.turnstile.getResponse = () => assert.fail("Turnstile を使っている");
   $("sharestatus").textContent = "前の案内";
   const [{ honne, answers }] = PRESETS;

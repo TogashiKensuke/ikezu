@@ -4,8 +4,8 @@
 // ※ lib/ 配下に置くことで Netlify の関数検出・バンドル対象から外れる。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import handler, { DAILY_CAP_CODE, UNAVAILABLE_CODE } from "../convert.mjs";
-import { convertInProduction } from "../../../tests/convert-in-production.mjs";
+import handler, { AI_FAILED_CODE, DAILY_CAP_CODE, TURNSTILE_REJECTED_CODE, UNAVAILABLE_CODE } from "../convert.mjs";
+import { PRIVATE_VALUES, convertInProduction } from "../../../tests/convert-in-production.mjs";
 
 process.env.ANTHROPIC_API_KEY = "sk-test-dummy"; // 503（キー未設定）を避ける。実際の呼び出しはモック
 
@@ -40,7 +40,9 @@ test("handler: POST 以外は 405（最初のゲートで短絡）", async () =>
 });
 
 test("handler: 許可外オリジンは 403", async () => {
-  assert.equal((await call(post({ text: "あ" }, "https://evil.example.com"))).status, 403);
+  const { status, body } = await call(post({ text: "あ" }, "https://evil.example.com"));
+  assert.equal(status, 403);
+  assert.equal("code" in body, false, "人の確認で断った 403 と区別できない");
 });
 
 test("handler: 空入力は 400、JSON null も 400（body 正規化）", async () => {
@@ -111,6 +113,96 @@ test("handler: キー未設定の 503 は Blobs 障害と同じ応答で、Anthr
   assert.match(error.mock.calls.at(-1).arguments[0], /ANTHROPIC_API_KEY 未設定/); // 応答が同じなので、原因はログでしか分からない
   assert.ok(!urls.some((url) => url.includes("api.anthropic.com")), urls.join());
 });
+
+// ── 失敗の原因のログ（issue #58）── 応答は理由ごとに同じまま、原因はログでだけ見分ける
+const leaky = PRIVATE_VALUES.join(); // 送った値が、外部の応答や例外の文にそのまま入っていた場合
+const lostConnection = () => {
+  // 本物の fetch の例外は message に送った値を含むことがある（ヘッダーに使えない鍵など）
+  throw Object.assign(new TypeError(leaky), { cause: { code: "ENOTFOUND" } });
+};
+const REJECTED = { status: 403, body: { error: "確認に失敗しましたわ。もういっぺん試しておくれやす。", code: TURNSTILE_REJECTED_CODE } };
+const aiFailed = (error) => ({ status: 502, body: { error, code: AI_FAILED_CODE } });
+const THINKING = aiFailed("ただいま思案中どす。少し待っておくれやす。");
+for (const [name, situation, expected, line] of [
+  [
+    "Turnstile の通信断",
+    { turnstile: lostConnection },
+    REJECTED,
+    "[convert] Turnstile の通信の失敗 (HTTP 応答なし, TypeError ENOTFOUND)",
+  ],
+  [
+    "Turnstile の応答が JSON でない",
+    { turnstile: () => new Response(leaky, { status: 503 }) },
+    REJECTED,
+    "[convert] Turnstile の通信の失敗 (HTTP 503, SyntaxError)",
+  ],
+  [
+    "Turnstile が不正と答えた",
+    { turnstile: () => Response.json({ success: false, "error-codes": ["invalid-input-secret", leaky] }) },
+    REJECTED,
+    "[convert] Turnstile の確認先が不正と答えた (HTTP 200, error-codes=invalid-input-secret,不明)",
+  ],
+  [
+    "Turnstile の応答に error-codes が無い",
+    { turnstile: () => Response.json(null) },
+    REJECTED,
+    "[convert] Turnstile の確認先が不正と答えた (HTTP 200, error-codes=なし)",
+  ],
+  [
+    "Claude API の通信断",
+    { anthropic: lostConnection },
+    THINKING,
+    "[convert] Anthropic への接続失敗: TypeError ENOTFOUND",
+  ],
+  [
+    "Claude API のエラー",
+    { anthropic: () => Response.json({ type: "error", error: { type: "authentication_error", message: leaky } }, { status: 401 }) },
+    THINKING,
+    "[convert] Anthropic が 401 を返した (error.type=authentication_error)",
+  ],
+  [
+    "Claude API のエラーの種類が想定外",
+    { anthropic: () => Response.json({ error: { type: leaky } }, { status: 400 }) },
+    THINKING,
+    "[convert] Anthropic が 400 を返した (error.type=不明)",
+  ],
+  [
+    "Claude API のエラーが JSON でない",
+    { anthropic: () => new Response(leaky, { status: 529 }) },
+    THINKING,
+    "[convert] Anthropic が 529 を返した (error.type=不明)",
+  ],
+  [
+    "Claude API の 200 が JSON でない",
+    { anthropic: () => new Response(leaky) },
+    aiFailed("変換に失敗しましたわ。もういっぺん試しておくれやす。"),
+    "[convert] Anthropic 応答の JSON パース失敗: SyntaxError",
+  ],
+  [
+    "Claude API の出力が空",
+    { anthropic: () => Response.json({ content: [], stop_reason: "end_turn" }) },
+    aiFailed("うまい言葉が浮かばへんかったみたい。もういっぺん試しておくれやす。"),
+    "[convert] モデル出力が空/不正 (reason=empty-content, stop_reason=end_turn)",
+  ],
+  [
+    "Claude API のエラーの本文が届ききらない",
+    { anthropic: () => new Response(new ReadableStream(), { status: 529 }) },
+    THINKING,
+    "[convert] Anthropic が 529 を返した (error.type=不明)",
+  ],
+]) {
+  test(`handler: ${name} → 原因を 1 行だけログに残し、秘密や入力文は書かない`, async (t) => {
+    const logs = [];
+    for (const method of ["log", "warn", "error"]) {
+      t.mock.method(console, method, (...args) => logs.push(args.map((a) => (a instanceof Error ? a.stack : String(a))).join(" ")));
+    }
+    const { response, urls } = await convertInProduction(situation);
+    assert.deepEqual({ status: response.status, body: await response.json() }, expected);
+    assert.deepEqual(logs.filter((l) => !l.startsWith("[convert] 日次カウンタ")), [line]);
+    for (const value of PRIVATE_VALUES) assert.ok(!logs.join("\n").includes(value), value);
+    if (situation.turnstile) assert.ok(!urls.some((url) => url.includes("api.anthropic.com")), "断ったのに Claude API を呼んでいる");
+  });
+}
 
 // ── 環境の判定（issue #43）: 鍵なし・Blobs 障害で通すのは dev だけ。process.env.CONTEXT は結果に影響しない ──
 

@@ -158,6 +158,7 @@ reviewer + devil 一致の結論: **現状はコストドレインをほぼ防�
   来たら弾く（フロントで `[object Object]` 表示を防ぐ）。
 - **[MAJOR] Anthropic のステータス／本文をログに残す。** 401（キー誤り）/429（レート）/529（過負荷）を
   一律 502 に潰さず、`console.error` で `r.status` を記録。ユーザー向け表示は京都弁のまま。
+  → 2026-12-25（issue #58）: 残すのは番号と `error.type` だけにした。本文の `message` は、入力文などを含み得るので書かない。
 - **[MAJOR] 純粋関数に分割してテスト可能化。** `validateInput(text)` / `buildAnthropicBody(text)` /
   `parseIkezuResponse(rawText)` を I/O から切り出し、最も壊れやすい「LLM 出力パース」を単体テストする。
 - **[MINOR] `body.text` の型チェック**（`typeof === "string"` 先行）、**メソッド/CORS の明示拒否**。

@@ -2,6 +2,8 @@
 // ※ これらは「素の curl・他サイト埋め込み」を弾く速度制限。bot を本気で止めるのは Turnstile、
 //    最終的なコスト上限は Anthropic の spend limit と全体日次キャップ（lib/ratelimit.mjs）。
 
+import { errorLabel, safeErrorCode } from "./log.mjs";
+
 // 許可オリジン（本番＋ローカル開発）。Origin/Referer がこれ以外なら拒否する。
 const ALLOWED_ORIGINS = [
   "https://ikezu.gatowostudio.com",
@@ -40,7 +42,7 @@ export function clientIp(req, context) {
   return req.headers.get("x-nf-client-connection-ip") || (context && context.ip) || "";
 }
 
-// Cloudflare Turnstile 検証。
+// Cloudflare Turnstile 検証。断った理由は、応答には出さずログで見分ける（見方は docs/daily-cap-monitoring.md）。
 // TURNSTILE_SECRET 未設定なら fail-closed（無防備に配信しない）。localDev のときだけ検証を省いて通す。
 export async function verifyTurnstile(token, ip, { localDev = false } = {}) {
   const secret = process.env.TURNSTILE_SECRET;
@@ -49,16 +51,24 @@ export async function verifyTurnstile(token, ip, { localDev = false } = {}) {
     console.error("[convert] TURNSTILE_SECRET 未設定 — リクエストを拒否");
     return false;
   }
-  if (!token) return false;
+  if (!token) {
+    console.warn("[convert] Turnstile のトークンが無い");
+    return false;
+  }
+  let res, data;
   try {
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ secret, response: token, ...(ip ? { remoteip: ip } : {}) }),
     });
-    const data = await res.json();
-    return data.success === true;
-  } catch {
+    data = await res.json();
+  } catch (e) {
+    console.error(`[convert] Turnstile の通信の失敗 (HTTP ${res?.status ?? "応答なし"}, ${errorLabel(e)})`);
     return false;
   }
+  if (data?.success === true) return true;
+  const codes = Array.isArray(data?.["error-codes"]) ? data["error-codes"].map(safeErrorCode) : [];
+  console.warn(`[convert] Turnstile の確認先が不正と答えた (HTTP ${res.status}, error-codes=${codes.join(",") || "なし"})`);
+  return false;
 }
