@@ -13,7 +13,7 @@ Claude Code でこの仕様を詰めながら開発する。`★要決定★` �
 
 - 本音(標準語)を入力 → ボタン → いけず発言を表示。
 - プリセット例文(タップで即変換)を数件用意。答えは用意済みのものを出し、API は呼ばない(`web/public/presets.mjs`)。
-- 結果の **コピー / X(Twitter)シェア** ボタン (バズ動線。最重要)。
+- 結果の **コピー / X(Twitter)シェア** ボタン (バズ動線。最重要)。コピーは一言だけ。押した後に「本音とリンクも付けてコピー」を出す。
 - 入力上限 50 文字。空・異常入力はやんわり弾く。
 - 変換ロジックは `netlify/functions/convert.mjs` ＋ `netlify/functions/lib/*`、システムプロンプトは `netlify/functions/lib/anthropic.mjs` の `SYSTEM_PROMPT`（唯一の正）を参照。
 

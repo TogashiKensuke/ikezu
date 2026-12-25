@@ -99,12 +99,13 @@ PRESETS.forEach(({ honne }) => {
 
 // ── 変換（例文は API なし、それ以外は 1 入力 = 1 API コール）────────────────────────────────
 let busy = false;
-let lastHonne = ""; // 直近に変換した本音（シェア文・シェア画像に対比で載せる）
+let lastHonne = ""; // 直近に変換した本音（シェア文・リンク付きコピー・シェア画像に対比で載せる）
 function clearOutput() {
   $("err").textContent = "";
   $("result").classList.remove("show");
   $("capnotice").hidden = true;
   $("sharestatus").textContent = "";
+  $("copylink").hidden = true;
 }
 function showResult(honne, ikezu) {
   $("ikezu").textContent = ikezu;
@@ -191,15 +192,22 @@ $("btn").onclick = convert;
 $("copy").onclick = () => {
   if (!$("ikezu").textContent) return;
   navigator.clipboard?.writeText($("ikezu").textContent);
+  $("copylink").hidden = false;
   trackEvent("copy_ikezu");
 };
-// シェアは「本音→いけず」の対比＋サイト URL を載せる（対比が無いと意味が伝わらないため）。
+// シェアとリンク付きコピーは「本音→いけず」の対比＋サイト URL を載せる（対比が無いと意味が伝わらないため）。
+const shareText = (honne, ikezu) => "本音：" + honne + "\nいけず：" + ikezu + "\n\n#いけず変換所";
+// 「コピー」を押した後にだけ出る（issue #60）。URL の目印は、貼られたリンクからの訪問を GA4 で数えるため。
+const COPY_LINK_URL = SITE_URL + "/?utm_source=copy";
+$("copylink").onclick = () => {
+  navigator.clipboard?.writeText(shareText(lastHonne, $("ikezu").textContent) + "\n" + COPY_LINK_URL);
+  trackEvent("copy_with_link");
+};
 $("share").onclick = () => {
   const ikezu = $("ikezu").textContent;
   if (!ikezu) return;
-  const text = "本音：" + lastHonne + "\nいけず：" + ikezu + "\n\n#いけず変換所";
   window.open(
-    "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(SITE_URL),
+    "https://twitter.com/intent/tweet?text=" + encodeURIComponent(shareText(lastHonne, ikezu)) + "&url=" + encodeURIComponent(SITE_URL),
     "_blank",
     "noopener",
   );

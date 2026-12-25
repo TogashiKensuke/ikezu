@@ -47,6 +47,13 @@ function cardClosesAtEnd(html) {
   }
   return false;
 }
+// トップの結果カードから、直下の広告枠の手前まで
+function resultCard(html) {
+  const start = html.indexOf('<div class="result" id="result"');
+  const ad = html.indexOf('<div class="ad-zone" data-ad-unit="result"');
+  assert.ok(start > 0 && ad > start, "結果カードか、直下の広告枠が無い");
+  return html.slice(start, ad);
+}
 const kaiyuLink = (key, href) => new RegExp(`<a (?=[^>]*href="${href}")(?=[^>]*data-kaiyu="${key}")[^>]*>`);
 
 before(async () => {
@@ -220,10 +227,7 @@ test("noindex のページ（404 など中身の無いページ）には広告�
 // data-kaiyu の値は issue #26 で決めた reibun / jiten の 2 種類だけ（イベント名との対応は app.js の KAIYU_EVENTS）。
 test("トップの回遊リンクは結果カードの中と「変換の例」の後にあり、計測キーは reibun / jiten だけ", async () => {
   const html = withoutComments(page("/").content);
-  const resultStart = html.indexOf('<div class="result" id="result"');
-  const resultAd = html.indexOf('<div class="ad-zone" data-ad-unit="result"');
-  assert.ok(resultStart > 0 && resultAd > resultStart);
-  const card = html.slice(resultStart, resultAd);
+  const card = resultCard(html);
   assert.ok(cardClosesAtEnd(card), "結果カードと広告枠の間に別の要素がある");
   assert.match(card, /<\/nav>\s*<\/div>\s*$/, "回遊リンクが結果カードの末尾に無い");
   const nav = card.slice(card.lastIndexOf('<nav class="next-links"'));
@@ -249,6 +253,11 @@ test("記事ページは nav.json に related: true で登録されている（�
   const related = nav.filter((n) => n.related).map((n) => n.url).sort();
   // シーン別ページは /card/ から辿る（nav に並べない）
   assert.deepEqual(related, contentPages().filter((p) => !isCardScene(p)).map((p) => p.url).sort());
+});
+
+// issue #60。「コピー」を押したら app.js が出す。広告枠との間に置かないことは、上の回遊導線のテストが見る
+test("リンク付きコピーのボタンは結果カードの中にあり、最初は隠れている", () => {
+  assert.match(resultCard(withoutComments(page("/").content)), /<button class="action" id="copylink" hidden>/);
 });
 
 // 記事ページの前提（ADR-0004「記事ページを足すときの前提」）。

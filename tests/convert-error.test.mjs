@@ -20,7 +20,7 @@ test("応答を受け取れなければ通信の案内、受け取れたらサ�
 
 // ── 画面の挙動 ── 本物の app.js を、DOM・Turnstile・fetch の代役の上で動かす。
 // 「エラーの後にもう一度変換できる」はボタンの復帰とトークンの取り直しまで通さないと確かめられないため、ソースの照合では済ませない。
-// 例文ボタンの画面テストも、この代役を使うためここに置く
+// 例文ボタンと結果のコピーの画面テストも、この代役を使うためここに置く
 const publicDir = new URL("../web/public/", import.meta.url);
 const saved = {};
 function stub(name, value) {
@@ -304,4 +304,57 @@ test("例文の本音は、上限到達後でも API と Turnstile を使わず�
   window.open = (url) => { shared = new URL(url).searchParams.get("text"); };
   $("share").onclick();
   assert.ok(shared.includes(honne) && shared.includes($("ikezu").textContent), "シェア文が例文の結果と違う");
+});
+
+// ── 結果のコピー（issue #60）──
+// navigator は Node にもあるので、クリップボードだけを持つ代役に置き換える
+function recordClipboard() {
+  const copied = [];
+  stub("navigator", { clipboard: { writeText: async (text) => { copied.push(text); } } });
+  return copied;
+}
+
+test("「コピー」は一言だけを写し、その後にだけ、本音と目印つき URL を付けたコピーが出る", async () => {
+  const copied = recordClipboard();
+  await convertWith(json({ ikezu: "ええ時計してはりますなぁ。" }, 200));
+  const events = recordEvents();
+  assert.equal($("copylink").hidden, true, "「コピー」を押す前に出ている");
+
+  $("copy").onclick();
+  assert.deepEqual(copied, ["ええ時計してはりますなぁ。"]);
+  assert.equal($("copylink").hidden, false);
+
+  $("copylink").onclick();
+  assert.equal(
+    copied[1],
+    "本音：そろそろ帰ってほしい\nいけず：ええ時計してはりますなぁ。\n\n#いけず変換所\nhttps://ikezu.gatowostudio.com/?utm_source=copy",
+  );
+  assert.deepEqual(events, [["event", "copy_ikezu"], ["event", "copy_with_link"]]); // 本音は送らない
+});
+
+test("リンク付きコピーと X シェアの文は同じで、X に渡す URL には目印を付けない", async () => {
+  const copied = recordClipboard();
+  await convertWith(json({ ikezu: "ええ時計してはりますなぁ。" }, 200));
+  let params;
+  window.open = (url) => { params = new URL(url).searchParams; };
+  $("share").onclick();
+  $("copylink").onclick();
+  assert.ok(copied[0].startsWith(params.get("text") + "\n"));
+  assert.equal(params.get("url"), "https://ikezu.gatowostudio.com");
+});
+
+test("リンク付きコピーは、変換し直すと消える（成功・失敗・例文のどれでも）", async () => {
+  recordClipboard();
+  const again = {
+    成功: () => convertWith(json({ ikezu: "お元気でよろしおすなぁ。" }, 200)),
+    失敗: () => convertWith(offline),
+    例文: () => { $("input").value = PRESETS[0].honne; return $("btn").onclick(); },
+  };
+  for (const [name, convertAgain] of Object.entries(again)) {
+    await convertWith(json({ ikezu: "ええ時計してはりますなぁ。" }, 200));
+    $("copy").onclick();
+    assert.equal($("copylink").hidden, false);
+    await convertAgain();
+    assert.equal($("copylink").hidden, true, name);
+  }
 });
