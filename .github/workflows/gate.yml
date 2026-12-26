@@ -1,4 +1,4 @@
-# 機械ゲート（開発自動化・経路A試行、2026-12-21導入）
+# 機械ゲート
 # ikezu の既存スクリプトだけを回す：npm test（node:test）＋ npm run build（Eleventy）
 name: gate
 

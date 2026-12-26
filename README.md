@@ -28,19 +28,16 @@ npm run build             # dist/ に静的サイトを生成
 npm test
 ```
 
-## 公開前チェック（必須ゲート）
-- [ ] Turnstile を有効化（`web/public/app.js` の `TURNSTILE_SITEKEY` ＋ Netlify 環境変数 `TURNSTILE_SECRET` の両方）
-- [ ] Anthropic Console で月間 spend limit ＋ 80% 到達アラート
-- [ ] `ANTHROPIC_API_KEY` を Netlify 環境変数に登録（リポジトリには絶対に入れない）
-
 ## デプロイ (Netlify)
+公開済み。main に入った変更は自動で本番に公開される。以下はサイトを作り直すときの手順（詳細は `docs/deploy.md`）。
+
 1. ikezu 用の Netlify サイトを作成し、このリポジトリを連携 (本家とは別サイト)。
-2. サイトの環境変数に `ANTHROPIC_API_KEY` を登録。
+2. サイトの環境変数に `ANTHROPIC_API_KEY` と `TURNSTILE_SECRET` を登録（リポジトリには絶対に入れない）。
 3. Domain management → Custom domains で `ikezu.gatowostudio.com` を追加。
 4. `gatowostudio.com` の DNS に `ikezu` の CNAME を追加 (Netlify 案内値)。SSL は自動発行。
 
 ## コスト・暴走対策 (必須)
-- Anthropic Console で月間 spend limit を設定。
-- 中継関数の `max_tokens` は低め (300)。
+- Anthropic Console で月間 spend limit ＋ 80% 到達アラートを設定（設定済み・2026-12-26 オーナー確認）。
+- 中継関数の `max_tokens` は、下げると変換が途中で切れて失敗する。値と理由は CLAUDE.md「コスト・セキュリティ ガードレール」を参照。
 - レート制限を `/api/convert` に設定 (Netlify のレート制限 or Turnstile 等)。
-- 詳細は CLAUDE.md「コスト・セキュリティ ガードレール」を参照。
+- ほかの詳細も同じ節を参照。
