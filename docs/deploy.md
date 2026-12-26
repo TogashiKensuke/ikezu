@@ -25,7 +25,8 @@
 - ビルド設定は `netlify.toml` が持つ（build=`npm run build`（Eleventy）/ publish=`dist` / functions=`netlify/functions`）。追加設定は不要。
   - `netlify.toml` の設定は管理画面の Build settings より優先される。ただし管理画面の **Base directory** は空（リポジトリ直下）にしておく。
   - 環境変数に **`NODE_ENV=production` を設定しない**（devDependencies の Eleventy が入らず `eleventy: not found` でビルド失敗する）。
-  - Node は `netlify.toml` の `NODE_VERSION`（22）で固定。
+  - Node は `netlify.toml` の `NODE_VERSION` で固定。関数の実行も、既定ではビルドと同じ版になる（出典と例外は ADR-0004 の注記）。
+    版を変えるときは `gate.yml` と `package.json` の `engines` もそろえる（ずれると `tests/node-version.test.mjs` が落ちる）。
   - ビルドは `npm test && npm run build`。テストが落ちるとデプロイされず、直前のデプロイが公開されたまま。
     テストは `tests/test-env.mjs` で本番の環境変数（`ANTHROPIC_API_KEY`・`TURNSTILE_SECRET`・`IKEZU_*`・Blobs の接続情報など）を消してから動く
     （運用で変えた上限値でテストが落ちる・本番の日次カウンタを書き換える、を防ぐ）。

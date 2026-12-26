@@ -21,6 +21,9 @@
 ## 決定
 
 - Eleventy 3（`@11ty/eleventy`、devDependency・バージョン固定）を導入する。Node は 22 に固定（`netlify.toml`）。
+  - 注記（2026-12-26・issue #64）: 22 のサポートが 2027-04-30 に終わるため、24 に上げた（24 は 2028-04-30 まで）。
+    Netlify の関数は、既定ではビルドと同じ版で動く。ただし、2 か月以内に非推奨になる版でビルドすると、Netlify の既定の版で動く
+    （[公式文書](https://docs.netlify.com/build/functions/optional-configuration/)）。管理画面の環境変数 `AWS_LAMBDA_JS_RUNTIME` があると、そちらが優先される。
 - 入力は `web/`、出力は `dist/`（git 管理外）。
 - **公開されるのは「`web/public/` の中身（そのままコピー）」と「`web/*.njk` から生成したページ」だけ**。置き場所で公開可否が決まる。
 - ページは共通レイアウト `web/_includes/base.njk` を継承する。front matter の項目（title / description / ogType / noindex / ads / frameClass …）は
