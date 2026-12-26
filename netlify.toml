@@ -7,7 +7,7 @@
   publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "22"
+  NODE_VERSION = "24"
 
 # ローカル: `npm run dev`（= netlify dev）が Eleventy の監視サーバーを起動し、Functions と一体で動かす
 [dev]
