@@ -3,7 +3,7 @@
 // Netlify のビルドもこのテストが通らないとデプロイしない（netlify.toml）。
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { readFile, access } from "node:fs/promises";
+import { readFile, readdir, access } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import Eleventy from "@11ty/eleventy";
 import { isoDate } from "../eleventy.config.mjs";
@@ -55,6 +55,17 @@ function resultCard(html) {
   return html.slice(start, ad);
 }
 const kaiyuLink = (key, href) => new RegExp(`<a (?=[^>]*href="${href}")(?=[^>]*data-kaiyu="${key}")[^>]*>`);
+
+// app.js の KAIYU_EVENTS（data-kaiyu の値 → GA4 のイベント名）。読み取れない書き方なら落とす
+async function kaiyuEvents() {
+  const appJs = await readFile(root("web/public/app.js"), "utf8");
+  const entries = (appJs.match(/const KAIYU_EVENTS = \{([^}]*)\}/)?.[1] ?? "").split(",").map((e) => e.trim()).filter(Boolean);
+  return Object.fromEntries(entries.map((entry) => {
+    const pair = entry.match(/^(\w+): "(\w+)"$/);
+    assert.ok(pair, `KAIYU_EVENTS を読み取れない: ${entry}`);
+    return [pair[1], pair[2]];
+  }));
+}
 
 before(async () => {
   const eleventy = new Eleventy(root("web"), root("dist"), {
@@ -241,8 +252,7 @@ test("トップの回遊リンクは結果カードの中と「変換の例」�
   const keys = [...html.matchAll(/data-kaiyu="([^"]*)"/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(keys)].sort(), ["jiten", "reibun"]);
   // app.js の対応表と食い違うと、そのリンクは黙って数えられなくなる
-  const appJs = await readFile(root("web/public/app.js"), "utf8");
-  const mapped = [...(appJs.match(/const KAIYU_EVENTS = \{([^}]*)\}/)?.[1] ?? "").matchAll(/(\w+):/g)].map((m) => m[1]).sort();
+  const mapped = Object.keys(await kaiyuEvents()).sort();
   assert.deepEqual(mapped, ["jiten", "reibun"], "app.js の KAIYU_EVENTS と data-kaiyu の値が一致しない");
   // 計測する app.js はトップだけが読み込む。他のページに付けても数えられないので付けない
   for (const p of htmlPages().filter((p) => p.url !== "/")) assert.ok(!p.content.includes("data-kaiyu"), p.url);
@@ -320,6 +330,90 @@ test("プライバシーポリシーの英語の要約は、日本語版が正�
   assert.ok(summary.includes("The Japanese version is the official text."));
   const updated = attr(body, /最終更新日：(\d{4}-\d{2}-\d{2})/);
   assert.equal(attr(summary, /last updated (\d{4}-\d{2}-\d{2})/), updated);
+});
+
+// 保存についての決まった文（日本語）。ポリシーの本文とトップの FAQ で同じ言い方にする
+const NOT_ON_OUR_SERVER = "当サイトのサーバーには保存しません";
+const MAY_BE_KEPT_BY_ANTHROPIC = /Anthropic[^<。]*では、[^<。]*同社の方針に従って一定期間保存される場合があります/;
+
+test("保存しないと言い切るのは当サイトのサーバーだけで、Anthropic での保存は別に書いて公式説明へリンクする", () => {
+  const [body, summary] = page("/privacy.html").content.split('<section id="english-summary" lang="en">');
+  const official = '<a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data"';
+  const ownServer = { ja: NOT_ON_OUR_SERVER, en: "We do not store it on our server or" };
+  assert.ok(body.includes(ownServer.ja));
+  assert.match(body, MAY_BE_KEPT_BY_ANTHROPIC);
+  assert.ok(body.includes(official), "日本語の本文に公式説明へのリンクが無い");
+  assert.ok(summary.includes(ownServer.en));
+  assert.match(summary, /Anthropic may keep the text you enter and the result for a period of time/);
+  assert.ok(summary.includes(official), "英語の要約に公式説明へのリンクが無い");
+
+  // 当サイトのサーバーについての文を除いた残りに、保存しないという主な言い回しが無いこと
+  const denials = [
+    /保存(なし|(は|を)?(し|され|いたし|行い|行わ|しており|されており)?(ません|ない))/,
+    /(not|never|n[’']t) (be )?(stored?|retain(ed)?|kept|keep)\b|(nothing is|no) (stored|storage|retention)/i,
+  ];
+  for (const url of ["/", "/en/", "/privacy.html"]) {
+    const rest = withoutComments(page(url).content).replaceAll(ownServer.ja, "").replaceAll(ownServer.en, "");
+    for (const denial of denials) assert.equal(rest.match(denial)?.[0], undefined, `${url}: 当サイトのサーバー以外についても「保存しない」と読める`);
+  }
+});
+
+test("トップの FAQ は、保存の質問に「いいえ」で答えず、当サイトと Anthropic での保存を分けて答える", () => {
+  const answer = attr(page("/").content, /<dt>入力した本音は保存されますか？<\/dt>\s*<dd>([\s\S]*?)<\/dd>/);
+  assert.ok(answer, "保存の質問が FAQ に無い");
+  assert.doesNotMatch(answer, /いいえ|いえ、|送信するだけ/, "送り先にも残らないと読める");
+  assert.ok(answer.includes(NOT_ON_OUR_SERVER));
+  assert.match(answer, MAY_BE_KEPT_BY_ANTHROPIC);
+  assert.ok(answer.includes('href="/privacy.html#input-text"'), "ポリシーの該当箇所へのリンクが無い");
+});
+
+// web/public のコードが送る GA4 イベント名。名前を読み取れない送り方があれば落とす。
+// イベント名のほかに何も送らないことは tests/result-card.test.mjs でも確かめている（app.js のみ）
+// track / trackEvent の定義そのもの。書き方を変えたら、ここも直す
+const EVENT_HELPER = /const track = \(name\) => window\.gtag\?\.\("event", name\);|function trackEvent\(name\) \{\s*window\.gtag\?\.\("event", name\);\s*\}/g;
+function eventNames(code, file) {
+  const calls = code.replace(/^\s*\/\/.*$/gm, "").replace(EVENT_HELPER, "");
+  assert.doesNotMatch(calls, /gtag[^;]*["'`]event["'`]|dataLayer(?:\?)?\.push\(\s*[{[]/, `${file}: track / trackEvent を通さずにイベントを送っている`);
+  const names = [];
+  for (const [use, name] of calls.matchAll(/\btrack(?:Event)?\b(?:\("([a-z0-9_]+)"\)|\(name\))?/g)) {
+    if (name) names.push(name);
+    else assert.ok(file === "app.js" && use === "trackEvent(name)", `${file}: イベント名を読み取れない: ${use}`); // 回遊リンク（KAIYU_EVENTS）
+  }
+  return names;
+}
+async function sentEvents() {
+  const files = (await readdir(root("web/public"), { recursive: true })).filter((f) => /\.m?js$/.test(f));
+  const names = await Promise.all(files.map(async (f) => eventNames(await readFile(root(`web/public/${f}`), "utf8"), f)));
+  return [...names.flat(), ...Object.values(await kaiyuEvents())];
+}
+
+test("eventNames は、名前を読み取れない送り方を見逃さない", () => {
+  assert.deepEqual(eventNames('const track = (name) => window.gtag?.("event", name);\ntrack("a_1");', "x.js"), ["a_1"]);
+  for (const code of [
+    'const send = (name) => window.gtag?.("event", name); send("a");',
+    'gtag("event", "a");',
+    "gtag(`event`, `a`);",
+    'dataLayer.push({ event: "a" });',
+    'window.dataLayer?.push({ event: "a" });',
+    'track?.("a");',
+    '["a"].forEach(track);',
+    "track(name);",
+  ]) assert.throws(() => eventNames(code, "x.js"), code);
+});
+
+// Google のタグが自動で送るイベントのうち、このサイトで起きるもの（page_view は「閲覧ページ」として説明）。
+// scroll と click は GA4 の管理画面の設定（拡張計測機能）によるので、コードからは検出できない
+const AUTO_EVENTS = ["click", "first_visit", "scroll", "session_start", "user_engagement"];
+
+test("プライバシーポリシーは、送っている GA4 イベントを日英ともすべて説明する", async () => {
+  const sent = [...new Set(await sentEvents())].sort();
+  const html = page("/privacy.html").content;
+  for (const id of ["analytics-events", "analytics-events-en"]) {
+    const list = attr(html, new RegExp(`<ul id="${id}">([\\s\\S]*?)</ul>`)) ?? "";
+    const listed = (name) => [...list.matchAll(new RegExp(`<li ${name}="([^"]+)">[^<]+</li>`, "g"))].flatMap((m) => m[1].split(" ")).sort();
+    assert.deepEqual(listed("data-events"), sent, `#${id} の data-events が、コードの送るイベントと違う。説明の文も合わせて直す`);
+    assert.deepEqual(listed("data-auto-events"), AUTO_EVENTS, `#${id} の data-auto-events が違う`);
+  }
 });
 
 test("英語ページのフッターだけが、プライバシーポリシーの英語の要約へ直接リンクする", () => {

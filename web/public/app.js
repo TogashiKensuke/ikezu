@@ -242,7 +242,7 @@ document.querySelectorAll("[data-kaiyu]").forEach((a) => {
 // 基本タグ（gtag.js）と Consent Mode v2 は web/public/ga.js（各ページの <head>）で読み込む。ここでは ikezu
 // 固有のイベント（変換とその失敗/コピー/シェア/回遊リンクの回数）だけを送る。測定ID 未設定時も gtag は定義済みで、イベントは
 // dataLayer に積まれるが送信側（gtag.js）が無いので破棄される（無害）。
-// ⚠️ 本音テキストは送らない（プライバシーポリシーの「保存しない・記録しない」と整合させる）。
+// ⚠️ 本音テキストは送らない（プライバシーポリシーの「入力された本音テキストは送信していません」と整合させる）。
 function trackEvent(name) {
   window.gtag?.("event", name);
 }
