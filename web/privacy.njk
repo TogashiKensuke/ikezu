@@ -6,7 +6,9 @@ frameClass: prose
 ---
 {% extends "base.njk" %}
 {#- 正本は日本語の本文。末尾の英語の要約（#english-summary）は本文にあることだけを短く訳したもの（issue #42）。
-    本文を変えたら、要約と、要約の冒頭に書いた更新日も直す（更新日の一致はテストで検証）。 -#}
+    本文を変えたら、要約と、要約の冒頭に書いた更新日も直す（更新日の一致はテストで検証）。
+    操作の一覧（#analytics-events と #analytics-events-en）は日英で同じ並び。data-events はコードが送る GA4 イベントの名前で、
+    テストが web/public の JS と突き合わせる。data-auto-events は Google のタグが自動で送るイベントの名前で、テスト内の AUTO_EVENTS と比べるだけ。 -#}
 
 {% block main %}
     <h1>プライバシーポリシー</h1>
@@ -15,8 +17,9 @@ frameClass: prose
     <h2>運営者</h2>
     <p>当サイトはガトヲスタジオ（<a href="https://gatowostudio.com" target="_blank" rel="noopener noreferrer">gatowostudio.com</a>）が運営しています。お問い合わせは<a href="https://gatowostudio.com/contact" target="_blank" rel="noopener noreferrer">お問い合わせ窓口</a>までお願いします。</p>
 
-    <h2>入力テキストの取り扱い</h2>
-    <p>当サイトでは、入力された「本音」テキストを、いけず変換のために Anthropic, PBC（米国法人）の Claude API へ送信します。テキストは変換結果の生成にのみ用い、<strong>当サイトのサーバーには保存しません</strong>（サーバーログにも本文は記録しません）。Anthropic の商用 API はデフォルトでモデルの学習には使用されません。詳細は同社のポリシーに従います。</p>
+    <h2 id="input-text">入力テキストの取り扱い</h2>
+    <p>当サイトでは、入力された「本音」テキストを、いけず変換のために Anthropic, PBC（米国法人）の Claude API へ送信します。当サイトはテキストを変換結果の生成にのみ用い、<strong>当サイトのサーバーには保存しません</strong>（サーバーログにも本文は記録しません）。Anthropic の商用 API はデフォルトでモデルの学習には使用されません。詳細は同社のポリシーに従います。</p>
+    <p>一方、送り先の Anthropic では、入力テキストと変換結果が、同社の方針に従って一定期間保存される場合があります。詳しくは「<a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" target="_blank" rel="noopener noreferrer">Anthropic の公式説明（英語）</a>」をご確認ください。</p>
     <p>氏名・連絡先・他者を特定できる情報など、機微な個人情報の入力はお控えください。生成された変換結果の利用は、利用者ご自身の責任で行ってください。</p>
 
     <h2>外部送信される情報（外部送信規律に基づく公表）</h2>
@@ -24,9 +27,9 @@ frameClass: prose
     <table>
       <thead><tr><th>送信先</th><th>送信される主な情報</th><th>目的</th></tr></thead>
       <tbody>
-        <tr><td>Anthropic, PBC（米国）</td><td>入力テキスト</td><td>いけず変換結果の生成（保存なし）</td></tr>
+        <tr><td>Anthropic, PBC（米国）</td><td>入力テキスト</td><td>いけず変換結果の生成（保存については「<a href="#input-text">入力テキストの取り扱い</a>」をご覧ください）</td></tr>
         <tr><td>Google LLC（米国）<br>AdSense / Google Fonts</td><td>IP アドレス、ユーザーエージェント、Cookie</td><td>広告配信、Web フォント配信</td></tr>
-        <tr><td>Google LLC（米国）<br>Google アナリティクス（GA4）</td><td>IP アドレス、ユーザーエージェント、Cookie、閲覧ページ・操作（変換／コピー／シェアの回数）</td><td>アクセス解析・サイト改善（個人特定はしません）</td></tr>
+        <tr><td>Google LLC（米国）<br>Google アナリティクス（GA4）</td><td>IP アドレス、ユーザーエージェント、Cookie、閲覧ページ・操作の回数など（操作の種類は「<a href="#analytics">アクセス解析について</a>」をご覧ください）</td><td>アクセス解析・サイト改善（個人特定はしません）</td></tr>
         <tr><td>Cloudflare, Inc.（米国）<br>Turnstile（有効化時）</td><td>IP アドレス、ユーザーエージェント、Cookie、検証トークン</td><td>不正利用・自動化アクセスの防止</td></tr>
       </tbody>
     </table>
@@ -41,8 +44,19 @@ frameClass: prose
     <p>EEA・英国・スイスからのアクセスには、Google 認定の同意管理ツールにより、広告 Cookie の利用可否を選択する同意メッセージが表示されます。選択はいつでも変更でき、「<a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">広告設定 – Google</a>」からも管理できます。</p>
     <p>Cookie はお使いのブラウザの設定からいつでも無効化でき、無効化により一部機能が利用できなくなる場合があります。</p>
 
-    <h2>アクセス解析について</h2>
-    <p>当サイトは、利用状況の把握とサービス改善のため、アクセス解析ツール「Google アナリティクス（GA4）」を利用しています。Google アナリティクスは Cookie を使用してトラフィックデータ（閲覧ページや、変換・コピー・シェアといった操作の回数）を収集しますが、データは匿名で収集され、個人を特定するものではありません。入力された本音テキストは送信していません。</p>
+    <h2 id="analytics">アクセス解析について</h2>
+    <p>当サイトは、利用状況の把握とサービス改善のため、アクセス解析ツール「Google アナリティクス（GA4）」を利用しています。Google アナリティクスは Cookie を使用してトラフィックデータ（閲覧ページや、下記の操作の回数など）を収集しますが、データは匿名で収集され、個人を特定するものではありません。入力された本音テキストは送信していません。</p>
+    <p>計測している操作は、次のとおりです。</p>
+    <ul id="analytics-events">
+      <li data-events="convert convert_preset convert_daily_cap convert_unavailable convert_turnstile_failed convert_turnstile_rejected convert_ai_failed">変換（例文の変換と、変換の失敗・停止とその理由の種類を含みます）</li>
+      <li data-events="copy_ikezu copy_with_link">変換結果のコピー（リンク付きのコピーを含みます）</li>
+      <li data-events="share share_image quiz_share card_share">変換結果・クイズの結果・フレーズカードのシェア（画像の保存を含みます）</li>
+      <li data-events="quiz_start quiz_answer quiz_result">クイズの開始・回答・結果の表示</li>
+      <li data-events="card_scene_view card_generate">フレーズカードのページの表示と、カードの作成</li>
+      <li data-events="kaiyu_reibun kaiyu_jiten">例文集・いけず一覧へのサイト内リンクのクリック</li>
+      <li data-auto-events="scroll click">ページのスクロールと、外部サイトへのリンクのクリック（Google のタグが自動で計測し、クリックではリンク先の URL も送信します）</li>
+      <li data-auto-events="first_visit session_start user_engagement">初めての訪問、訪問の開始、ページを見ていた時間（Google のタグが自動で計測します）</li>
+    </ul>
     <p>Google アナリティクスによるデータ収集は、ブラウザのアドオン「<a href="https://tools.google.com/dlpage/gaoptout?hl=ja" target="_blank" rel="noopener noreferrer">Google アナリティクス オプトアウト アドオン</a>」を導入することで無効にできます。収集されるデータの取り扱いは Google のプライバシーポリシーに従います。</p>
 
     <h2>免責事項</h2>
@@ -50,19 +64,30 @@ frameClass: prose
 
     <h2>プライバシーポリシーの変更について</h2>
     <p>当サイトは、適用される日本の法令を遵守するとともに、本ポリシーの内容を適宜見直し、改善に努めます。最新のポリシーは常に本ページにて開示されます。</p>
-    <p class="meta">最終更新日：2026-05-27</p>
+    <p class="meta">最終更新日：2026-12-27</p>
 
     <section id="english-summary" lang="en">
       <h2>Privacy Policy: English Summary</h2>
-      <p>This is a short summary of the Japanese privacy policy above (last updated 2026-05-27). The Japanese version is the official text. If the two differ, the Japanese version applies.</p>
+      <p>This is a short summary of the Japanese privacy policy above (last updated 2026-12-27). The Japanese version is the official text. If the two differ, the Japanese version applies.</p>
       <ul>
         <li><strong>Who runs this site:</strong> Gatowo Studio (<a href="https://gatowostudio.com" target="_blank" rel="noopener noreferrer">gatowostudio.com</a>). You can reach us through our <a href="https://gatowostudio.com/contact" target="_blank" rel="noopener noreferrer">contact page</a>.</li>
-        <li><strong>Text you enter:</strong> text typed into the converter is sent to the Claude API of Anthropic, PBC and is used only to generate the result. We do not store it on our server or record it in our server logs. By default, Anthropic does not use data from its commercial API to train its models. Anthropic’s own policies apply. Please do not enter names, contact details, or anything else that could identify a person. How you use the results is your own responsibility.</li>
+        <li><strong>Text you enter:</strong> text typed into the converter is sent to the Claude API of Anthropic, PBC, and we use it only to generate the result. We do not store it on our server or record it in our server logs. By default, Anthropic does not use data from its commercial API to train its models. Anthropic’s own policies apply, and Anthropic may keep the text you enter and the result for a period of time under them; see <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" target="_blank" rel="noopener noreferrer">Anthropic’s explanation</a>. Please do not enter names, contact details, or anything else that could identify a person. How you use the results is your own responsibility.</li>
         <li><strong>Information sent to other companies:</strong> when you use this site, your device sends information to the companies below. All of them are in the United States, so this includes transfers to the United States.
           <ul>
             <li>Anthropic: the text you enter, to generate the result.</li>
             <li>Google AdSense and Google Fonts: IP address, user agent, and cookies, to deliver ads and web fonts.</li>
-            <li>Google Analytics (GA4): IP address, user agent, cookies, pages viewed, and the number of conversions, copies, and shares, to analyze usage and improve the site. It is not used to identify you, and the text you enter is not sent to it.</li>
+            <li>Google Analytics (GA4): IP address, user agent, cookies, pages viewed, and counts of actions such as those listed below, to analyze usage and improve the site. It is not used to identify you, and the text you enter is not sent to it.
+              <ul id="analytics-events-en">
+                <li data-events="convert convert_preset convert_daily_cap convert_unavailable convert_turnstile_failed convert_turnstile_rejected convert_ai_failed">Conversions, including sample phrases, and failed or stopped conversions with the type of reason</li>
+                <li data-events="copy_ikezu copy_with_link">Copying a result, including copying it with a link</li>
+                <li data-events="share share_image quiz_share card_share">Sharing a result, a quiz result, or a phrase card, including saving the image</li>
+                <li data-events="quiz_start quiz_answer quiz_result">Starting the quiz, answering a question, and viewing the quiz result</li>
+                <li data-events="card_scene_view card_generate">Viewing a phrase card page and creating a card</li>
+                <li data-events="kaiyu_reibun kaiyu_jiten">Clicking links on this site to the example collection and the list of ikezu phrases</li>
+                <li data-auto-events="scroll click">Scrolling a page and clicking links to other sites (measured automatically by Google’s tag, which also sends the address of the link clicked)</li>
+                <li data-auto-events="first_visit session_start user_engagement">First visits, the start of each visit, and time spent viewing a page (measured automatically by Google’s tag)</li>
+              </ul>
+            </li>
             <li>Cloudflare Turnstile (when enabled): IP address, user agent, cookies, and a verification token, to prevent abuse and automated access.</li>
           </ul>
         </li>
