@@ -332,12 +332,16 @@ test("プライバシーポリシーの英語の要約は、日本語版が正�
   assert.equal(attr(summary, /last updated (\d{4}-\d{2}-\d{2})/), updated);
 });
 
+// 保存についての決まった文（日本語）。ポリシーの本文とトップの FAQ で同じ言い方にする
+const NOT_ON_OUR_SERVER = "当サイトのサーバーには保存しません";
+const MAY_BE_KEPT_BY_ANTHROPIC = /Anthropic[^<。]*では、[^<。]*同社の方針に従って一定期間保存される場合があります/;
+
 test("保存しないと言い切るのは当サイトのサーバーだけで、Anthropic での保存は別に書いて公式説明へリンクする", () => {
   const [body, summary] = page("/privacy.html").content.split('<section id="english-summary" lang="en">');
   const official = '<a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data"';
-  const ownServer = { ja: "当サイトのサーバーには保存しません", en: "We do not store it on our server or" };
+  const ownServer = { ja: NOT_ON_OUR_SERVER, en: "We do not store it on our server or" };
   assert.ok(body.includes(ownServer.ja));
-  assert.match(body, /Anthropic では、[^<]*同社の方針に従って一定期間保存される場合があります/);
+  assert.match(body, MAY_BE_KEPT_BY_ANTHROPIC);
   assert.ok(body.includes(official), "日本語の本文に公式説明へのリンクが無い");
   assert.ok(summary.includes(ownServer.en));
   assert.match(summary, /Anthropic may keep the text you enter and the result for a period of time/);
@@ -352,6 +356,15 @@ test("保存しないと言い切るのは当サイトのサーバーだけで�
     const rest = withoutComments(page(url).content).replaceAll(ownServer.ja, "").replaceAll(ownServer.en, "");
     for (const denial of denials) assert.equal(rest.match(denial)?.[0], undefined, `${url}: 当サイトのサーバー以外についても「保存しない」と読める`);
   }
+});
+
+test("トップの FAQ は、保存の質問に「いいえ」で答えず、当サイトと Anthropic での保存を分けて答える", () => {
+  const answer = attr(page("/").content, /<dt>入力した本音は保存されますか？<\/dt>\s*<dd>([\s\S]*?)<\/dd>/);
+  assert.ok(answer, "保存の質問が FAQ に無い");
+  assert.doesNotMatch(answer, /いいえ|いえ、|送信するだけ/, "送り先にも残らないと読める");
+  assert.ok(answer.includes(NOT_ON_OUR_SERVER));
+  assert.match(answer, MAY_BE_KEPT_BY_ANTHROPIC);
+  assert.ok(answer.includes('href="/privacy.html#input-text"'), "ポリシーの該当箇所へのリンクが無い");
 });
 
 // web/public のコードが送る GA4 イベント名。名前を読み取れない送り方があれば落とす。
