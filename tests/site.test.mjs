@@ -152,7 +152,7 @@ test("日本語ページの共通部分は日本語の文言と OGP 画像のま
                       `<meta property="og:image" content="${site.url}/ogp.png"`, `<meta property="og:image:alt" content="${site.name}"`]) {
     assert.ok(html.includes(part), part);
   }
-  assert.equal(locales.ja.updatedLabel, " ／ 更新"); // 更新日のある記事がまだ無く、ページには出ていない
+  assert.equal(locales.ja.updatedLabel, " ／ 更新"); // 更新日は公開日と違うときだけ出る（article.njk）ので、文言の定義を見る
 });
 
 test("共通の文言とナビのラベルは、全言語でそろっていて空が無い（欠けると文字の無いリンクや見出しが出る）", async () => {
