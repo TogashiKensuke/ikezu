@@ -167,14 +167,14 @@ async function convert() {
   }
 
   // Turnstile 有効時はトークンを取得。interaction-only では可視チェックが無いので、
-  // 未取得/期限切れ時は裏で再チャレンジを仕込み、画面で知らせる。
+  // まだ取れていなければ画面で知らせる。
   let turnstileToken;
   if (TURNSTILE_SITEKEY) {
     turnstileToken = getTurnstileToken();
     if (!turnstileToken) {
-      const failed = turnstileFailed; // 次の行のやり直しで戻るので、先に控える
-      resetTurnstile();
-      if (failed) {
+      // 確認中はやり直さない。押すたびに最初からになり、終わりにくくなる（issue #81）。期限切れは部品が自分でやり直す
+      if (turnstileFailed) {
+        resetTurnstile();
         // やり直しても直らないこともある（部品を読み込めないときなど）ので、次にすることと、変換を使わないページを案内する（計測は回数のみ）
         $("err").textContent = "人の確認がうまくいきまへん。ページを読み込み直すか、広告ブロックを切って試しておくれやす。";
         showNoConvertNotice({ capReached: false });
