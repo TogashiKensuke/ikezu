@@ -75,6 +75,7 @@ if (TURNSTILE_SITEKEY) {
   s.async = true;
   s.defer = true;
   s.onerror = markTurnstileFailed;
+  s.onload = () => { if (!window.turnstile) markTurnstileFailed(); }; // 広告ブロックが空のファイルに差し替えると、読み込みは成功扱いになる
   document.head.appendChild(s);
 }
 // 部品が無い（cfWidgetId が null の）まま Turnstile を呼ぶと例外になるので、次の 2 つを通して使う
@@ -147,8 +148,8 @@ function showResult(honne, ikezu) {
   reveal([$("result")], [$("ikezu")]); // 一言が見えていれば、下のボタンが画面の外でも動かさない
   loadCardFonts(honne, ikezu); // 画像シェアの準備（待たない）
 }
-// 変換を止めているときの、変換を使わないページへの案内。上限到達の文は、上限のときだけ添える
-function showStoppedNotice({ capReached }) {
+// 変換できないとき（上限到達・停止中・人の確認の失敗）の、変換を使わないページへの案内。上限到達の文は、上限のときだけ添える
+function showNoConvertNotice({ capReached }) {
   $("capreached").hidden = !capReached;
   $("capnotice").hidden = false;
 }
@@ -166,15 +167,24 @@ async function convert() {
   }
 
   // Turnstile 有効時はトークンを取得。interaction-only では可視チェックが無いので、
-  // 未取得/期限切れ時は裏で再チャレンジを仕込み「もう一度」を促す。
+  // 未取得/期限切れ時は裏で再チャレンジを仕込み、画面で知らせる。
   let turnstileToken;
   if (TURNSTILE_SITEKEY) {
     turnstileToken = getTurnstileToken();
     if (!turnstileToken) {
-      if (turnstileFailed) trackEvent("convert_turnstile_failed"); // 確認中なだけのときは送らない（計測は回数のみ）。次の行で状態が消えるので先に数える
+      const failed = turnstileFailed; // 次の行のやり直しで戻るので、先に控える
       resetTurnstile();
-      $("err").textContent = "確認中どす。もういっぺん押しておくれやす。";
-      reveal([$("err")]);
+      if (failed) {
+        // やり直しても直らないこともある（部品を読み込めないときなど）ので、次にすることと、変換を使わないページを案内する（計測は回数のみ）
+        $("err").textContent = "人の確認がうまくいきまへん。ページを読み込み直すか、広告ブロックを切って試しておくれやす。";
+        showNoConvertNotice({ capReached: false });
+        reveal([$("err"), $("capnotice")]);
+        trackEvent("convert_turnstile_failed");
+      } else {
+        // 前に出した案内（capnotice）は、あえて残す
+        $("err").textContent = "確認中どす。もういっぺん押しておくれやす。";
+        reveal([$("err")]);
+      }
       return;
     }
   }
@@ -196,14 +206,14 @@ async function convert() {
     data = JSON.parse(body);
     if (isDailyCapResponse(res.status, data)) {
       // 日次上限到達: エラー文ではなく、API を使わない既存ページへの案内を出す（計測は回数のみ）
-      showStoppedNotice({ capReached: true });
+      showNoConvertNotice({ capReached: true });
       reveal([$("capnotice")]);
       trackEvent("convert_daily_cap");
       return;
     }
     if (isUnavailableResponse(res.status, data)) {
       // 障害などで停止中: ここでは案内だけを出す。「準備中」の文を出して画面を動かすのは下の catch なので return しない（計測は回数のみ）
-      showStoppedNotice({ capReached: false });
+      showNoConvertNotice({ capReached: false });
       trackEvent("convert_unavailable");
     }
     // 画面は通常のエラー文のまま、理由ごとに数える（計測は回数のみ）
