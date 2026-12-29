@@ -145,7 +145,7 @@ function drawCard(canvas, correct, total, title) {
   g.font = `400 28px ${SERIF}`;
   g.fillStyle = "#3a352c";
   g.fillText("※ 意味は場面で変わります。ネタとして楽しむクイズどす", 600, 470);
-  g.fillStyle = "#8a8170";
+  g.fillStyle = "#6f6757";
   g.font = `400 30px ${SERIF}`;
   g.fillText("いけず変換所  ikezu.gatowostudio.com", 600, 548);
 }

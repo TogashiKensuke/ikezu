@@ -30,7 +30,7 @@ function drawCard(item, { SERIF, wrapText }) {
   g.font = `400 26px ${SERIF}`;
   g.fillStyle = "#5b5345";
   g.fillText("※ 意味は場面や話す人で変わります。ネタとして楽しむものどす", 600, 520);
-  g.fillStyle = "#8a8170";
+  g.fillStyle = "#6f6757";
   g.font = `400 28px ${SERIF}`;
   g.fillText("いけず変換所  ikezu.gatowostudio.com", 600, 565);
 }

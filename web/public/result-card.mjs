@@ -63,7 +63,7 @@ export function drawResultCard(canvas, honne, ikezu) {
   g.fillStyle = "#5b5345";
   g.font = `400 24px ${SERIF}`;
   g.fillText(NOTE, CENTER_X, 525);
-  g.fillStyle = "#8a8170";
+  g.fillStyle = "#6f6757";
   g.font = `400 28px ${SERIF}`;
   g.fillText(CREDIT, CENTER_X, 568);
 }
