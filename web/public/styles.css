@@ -1,5 +1,5 @@
 /* いけず変換所 — スタイル（和風・京都テーマ）。共通レイアウト base.njk から全ページで読み込む。 */
-:root{ --indigo:#16324f; --vermilion:#b7410e; --washi:#f3ece0; }
+:root{ --indigo:#16324f; --vermilion:#b7410e; --washi:#f3ece0; --muted:#6f6757; }
 *{ box-sizing:border-box; }
 body{ margin:0; font-family:'Zen Kaku Gothic New',sans-serif;
       background:radial-gradient(circle at 20% 0%,#faf5ec 0%,var(--washi) 45%,#e9e0d0 100%);
@@ -28,7 +28,7 @@ textarea{ width:100%; border:1px solid rgba(22,50,79,.22); border-radius:4px; pa
           font-family:'Zen Kaku Gothic New',sans-serif; font-size:15px; color:#2a2620;
           background:#fffdf8; resize:vertical; }
 textarea:focus{ outline:none; border-color:var(--indigo); }
-.counter{ text-align:right; font-size:12px; color:#8a8170; margin-top:6px; letter-spacing:.5px; }
+.counter{ text-align:right; font-size:12px; color:var(--muted); margin-top:6px; letter-spacing:.5px; }
 .counter.at-limit{ color:var(--vermilion); font-weight:600; }
 .convert{ font-family:'Shippori Mincho B1',serif; font-weight:600; margin-top:14px; width:100%;
           padding:13px; background:var(--indigo); color:var(--washi); border:none; border-radius:4px;
@@ -64,7 +64,7 @@ textarea:focus{ outline:none; border-color:var(--indigo); }
 .capnotice .next-links{ border-top:0; margin-top:4px; }
 .capnotice .next-links a{ color:var(--vermilion); }
 footer{ text-align:center; margin-top:22px; font-family:'Shippori Mincho B1',serif; font-size:11.5px;
-        color:#8a8170; letter-spacing:1px; }
+        color:var(--muted); letter-spacing:1px; }
 .lead{ margin-top:34px; }
 .lead h2{ font-family:'Shippori Mincho B1',serif; font-size:18px; color:var(--indigo);
           letter-spacing:1.5px; margin:28px 0 8px; border-left:4px solid var(--vermilion); padding-left:10px; }
@@ -73,16 +73,16 @@ footer{ text-align:center; margin-top:22px; font-family:'Shippori Mincho B1',ser
 .steps li{ font-size:14px; color:#3a352c; margin:6px 0; line-height:1.9; }
 .ex{ background:rgba(255,255,255,.5); border:1px solid rgba(22,50,79,.14); border-radius:5px;
      padding:13px 15px; margin:10px 0; }
-.ex .honne{ font-size:12.5px; color:#8a8170; }
+.ex .honne{ font-size:12.5px; color:var(--muted); }
 .ex .ikz{ font-family:'Shippori Mincho B1',serif; font-size:15px; color:var(--indigo); margin-top:5px; line-height:1.85; }
-.ex-note{ font-size:12px; color:#8a8170; text-align:center; margin-top:8px; }
+.ex-note{ font-size:12px; color:var(--muted); text-align:center; margin-top:8px; }
 .ex-more{ text-align:center; }
 .ex-more a{ display:inline-flex; align-items:center; min-height:44px; color:var(--vermilion); }
 .faq dt{ font-family:'Shippori Mincho B1',serif; font-size:14px; color:var(--indigo); margin-top:13px; }
 .faq dd{ font-size:13.5px; color:#3a352c; margin:4px 0 0; padding-left:1em; line-height:1.85; }
 /* 404 ページの「戻る」リンク。.convert のボタン見た目にリンク用の調整を足す */
 .convert.back-home{ display:block; text-align:center; text-decoration:none; }
-.footer-link{ color:#8a8170; text-decoration:underline; }
+.footer-link{ color:var(--muted); text-decoration:underline; }
 footer .publisher{ margin:6px 0 0; }
 footer .disclaimer{ margin:0 0 6px; line-height:1.8; } /* 全ページ共通の注意書き（site.disclaimer） */
 .site-nav{ display:flex; flex-wrap:wrap; justify-content:center; gap:4px 16px; margin-top:6px; }
@@ -91,7 +91,7 @@ footer .disclaimer{ margin:0 0 6px; line-height:1.8; } /* 全ページ共通の�
 .ad-zone:empty{ margin-top:0; } /* スロット未設定・未挿入の枠は余白も出さない */
 /* 在庫が無く広告が出なかった枠は、「広告」ラベルと区切り線ごと畳む（AdSense が ins に data-ad-status を付ける） */
 .ad-zone:has(ins[data-ad-status="unfilled"]){ display:none; }
-.ad-label{ font-size:11px; color:#8a8170; letter-spacing:2px; border-top:1px solid rgba(22,50,79,.15);
+.ad-label{ font-size:11px; color:var(--muted); letter-spacing:2px; border-top:1px solid rgba(22,50,79,.15);
            padding-top:14px; margin-bottom:6px; }
 
 /* ── 読み物ページ（front matter の frameClass: prose）── プライバシーポリシー・今後の辞典／コラム等 */
@@ -103,12 +103,12 @@ footer .disclaimer{ margin:0 0 6px; line-height:1.8; } /* 全ページ共通の�
 .prose h3{ font-family:'Shippori Mincho B1',serif; font-size:16px; color:var(--indigo); margin:22px 0 4px; }
 .prose p{ font-size:14.5px; margin:8px 0; }
 .prose a{ color:var(--vermilion); }
-.prose footer a{ color:#8a8170; }
+.prose footer a{ color:var(--muted); }
 .prose footer p{ font-size:inherit; margin:0 0 6px; } /* フッターの注意書きを本文の段落（.prose p）の見た目にしない */
 .prose table{ width:100%; border-collapse:collapse; font-size:13px; margin:10px 0; }
 .prose th,.prose td{ border:1px solid rgba(22,50,79,.25); padding:7px 9px; text-align:left; vertical-align:top; }
 .prose th{ background:rgba(22,50,79,.06); font-weight:600; }
-.prose .meta{ font-size:12.5px; color:#8a8170; }
+.prose .meta{ font-size:12.5px; color:var(--muted); }
 .prose ul,.prose ol{ font-size:14.5px; padding-left:1.4em; margin:8px 0; }
 .prose li{ margin:4px 0; }
 .prose ol.refs{ font-size:12.5px; color:#5b5345; word-break:break-all; } /* 参考文献は本文より小さく */
@@ -124,15 +124,15 @@ footer .disclaimer{ margin:0 0 6px; line-height:1.8; } /* 全ページ共通の�
                         line-height:1.6; border-left:3px solid var(--vermilion); padding-left:12px; }
 .prose .decoded-honne{ font-size:13.5px; color:#5b5345; padding-left:15px; } /* 上の線 3px + 余白 12px にそろえる */
 .prose .decoded-note{ font-size:13.5px; }
-.prose .decoded-label{ display:block; font-family:'Zen Kaku Gothic New',sans-serif; font-size:11.5px; font-weight:500; color:#6f6757; }
+.prose .decoded-label{ display:block; font-family:'Zen Kaku Gothic New',sans-serif; font-size:11.5px; font-weight:500; color:var(--muted); }
 
 /* 本音クイズ（/quiz/）。選択肢・ボタンはモバイルでも押しやすいよう 44px 以上 */
 .quiz{ margin:18px 0; }
-.quiz-note{ font-size:12.5px; color:#8a8170; line-height:1.8; }
+.quiz-note{ font-size:12.5px; color:var(--muted); line-height:1.8; }
 .quiz-btn{ display:block; width:100%; min-height:48px; margin:14px 0 0; padding:12px; background:var(--indigo);
            color:var(--washi); border:none; border-radius:4px; font-family:'Shippori Mincho B1',serif; font-size:15px; cursor:pointer; }
 .quiz-btn-sub{ background:transparent; color:var(--indigo); border:1px solid var(--indigo); }
-.quiz-progress,.quiz-scene{ font-size:12.5px; color:#8a8170; margin:6px 0; }
+.quiz-progress,.quiz-scene{ font-size:12.5px; color:var(--muted); margin:6px 0; }
 .quiz-phrase{ font-family:'Shippori Mincho B1',serif; font-size:20px; color:var(--indigo); line-height:1.7; margin:10px 0; }
 .quiz-ask{ font-size:13.5px; margin:10px 0 4px; }
 .quiz-choices{ display:grid; gap:10px; }
@@ -156,5 +156,5 @@ footer .disclaimer{ margin:0 0 6px; line-height:1.8; } /* 全ページ共通の�
 .card-scene-name{ font-family:'Shippori Mincho B1',serif; font-size:16px; color:var(--indigo); }
 .card-scene-intro{ font-size:12.5px; color:#5b5345; line-height:1.7; }
 .card-item{ border-top:1px solid rgba(22,50,79,.14); padding-bottom:6px; }
-.card-memo{ font-size:12.5px; color:#8a8170; }
+.card-memo{ font-size:12.5px; color:var(--muted); }
 .card-preview canvas{ display:block; width:100%; height:auto; border:1px solid rgba(22,50,79,.14); }
