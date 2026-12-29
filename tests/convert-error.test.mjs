@@ -20,14 +20,15 @@ test("応答を受け取れなければ通信の案内、受け取れたらサ�
 
 // ── 画面の挙動 ── 本物の app.js を、DOM・Turnstile・fetch の代役の上で動かす。
 // 「エラーの後にもう一度変換できる」はボタンの復帰とトークンの取り直しまで通さないと確かめられないため、ソースの照合では済ませない。
-// 例文ボタンと結果のコピーの画面テストも、この代役を使うためここに置く
+// 例文ボタン・結果のコピー・見える位置まで動かす処理の画面テストも、この代役を使うためここに置く
 const publicDir = new URL("../web/public/", import.meta.url);
 const saved = {};
 function stub(name, value) {
   saved[name] ??= Object.getOwnPropertyDescriptor(globalThis, name) ?? null;
   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 }
-let elements, replies, sentTokens, resets, widget, script, loads = 0;
+const VIEW_HEIGHT = 640;
+let elements, replies, sentTokens, resets, widget, script, scrolls, loads = 0;
 
 function fakeElement() {
   const classes = new Set();
@@ -37,6 +38,9 @@ function fakeElement() {
     maxLength: 50,
     hidden: true,
     disabled: false,
+    offsetTop: 0,
+    offsetHeight: 0,
+    offsetParent: null,
     classList: {
       add: (name) => classes.add(name),
       remove: (name) => classes.delete(name),
@@ -66,6 +70,7 @@ beforeEach(async () => {
   replies = [];
   sentTokens = [];
   resets = [];
+  scrolls = [];
   let token = 1;
   stub("window", {
     turnstile: {
@@ -73,6 +78,11 @@ beforeEach(async () => {
       getResponse: () => `token-${token}`,
       reset: (id) => { resets.push(id); token++; },
     },
+    scrollY: 0,
+    innerHeight: VIEW_HEIGHT,
+    visualViewport: { get pageTop() { return window.scrollY; }, height: VIEW_HEIGHT },
+    matchMedia: () => ({ matches: false }),
+    scrollTo: (options) => scrolls.push(options),
   });
   stub("document", {
     getElementById: $,
@@ -115,6 +125,7 @@ async function convertWith(reply) {
   $("input").value = "そろそろ帰ってほしい";
   await $("btn").onclick();
 }
+const showPreset = () => { $("input").value = PRESETS[0].honne; return $("btn").onclick(); };
 
 for (const [name, reply, message] of [
   ["通信断", offline, NETWORK_MESSAGE],
@@ -291,8 +302,7 @@ test("例文の本音は、上限到達後でも API と Turnstile を使わず�
   window.turnstile.getResponse = () => assert.fail("Turnstile を使っている");
   $("sharestatus").textContent = "前の案内";
   const [{ honne, answers }] = PRESETS;
-  $("input").value = honne;
-  await $("btn").onclick();
+  await showPreset();
   assert.ok(answers.includes($("ikezu").textContent));
   assert.equal($("result").classList.contains("show"), true);
   assert.equal($("capnotice").hidden, true);
@@ -348,7 +358,7 @@ test("リンク付きコピーは、変換し直すと消える（成功・失�
   const again = {
     成功: () => convertWith(json({ ikezu: "お元気でよろしおすなぁ。" }, 200)),
     失敗: () => convertWith(offline),
-    例文: () => { $("input").value = PRESETS[0].honne; return $("btn").onclick(); },
+    例文: showPreset,
   };
   for (const [name, convertAgain] of Object.entries(again)) {
     await convertWith(json({ ikezu: "ええ時計してはりますなぁ。" }, 200));
@@ -357,4 +367,116 @@ test("リンク付きコピーは、変換し直すと消える（成功・失�
     await convertAgain();
     assert.equal($("copylink").hidden, true, name);
   }
+});
+
+// ── 出したものが画面の外なら、見える位置まで動かす（issue #77）──
+// 位置は 360×640 の画面で測った値。Node ではレイアウトされないので、代役に持たせる。
+// 出ていない要素はブラウザと同じく 0 を返す（出す前に測る誤りに気づけるように）
+function place(id, { top, bottom }, isShown, parent = { top: 0, element: null }) {
+  Object.defineProperties($(id), {
+    offsetTop: { get: () => (isShown() ? top - parent.top : 0) },
+    offsetHeight: { get: () => (isShown() ? bottom - top : 0) },
+    offsetParent: { get: () => (isShown() ? parent.element : null) },
+  });
+}
+const RESULT = { top: 725, bottom: 725 + 398 };
+const IKEZU = { top: RESULT.top + 59, bottom: RESULT.top + 59 + 108 }; // 結果の中の一言
+const ERR = { top: 719, bottom: 719 + 40 };
+const NOTICE = { top: 775, bottom: 775 + 174 };
+beforeEach(() => {
+  const resultShown = () => $("result").classList.contains("show");
+  place("result", RESULT, resultShown);
+  place("ikezu", IKEZU, resultShown, { top: RESULT.top, element: $("result") });
+  place("err", ERR, () => $("err").textContent !== "");
+  place("capnotice", NOTICE, () => !$("capnotice").hidden);
+});
+const unavailable = json({ error: "準備中どす。", code: UNAVAILABLE_CODE }, 503);
+const dailyCap = json({ error: "店じまいどす。", code: DAILY_CAP_CODE }, 503);
+const MARGIN = 12;
+
+for (const [name, show, bottom] of [
+  ["例文の結果", showPreset, RESULT.bottom],
+  ["変換の結果", () => convertWith(json({ ikezu: "ええ時計してはりますなぁ。" }, 200)), RESULT.bottom],
+  ["失敗の案内", () => convertWith(offline), ERR.bottom],
+  ["確認中の案内", () => { noToken(); return convertWith(offline); }, ERR.bottom],
+  ["上限到達の案内", () => convertWith(dailyCap), NOTICE.bottom],
+  ["停止中の案内（エラー文と案内の両方）", () => convertWith(unavailable), NOTICE.bottom],
+]) {
+  test(`${name}: 画面の下に出たら、下端が見える所まで 1 回だけ動かす`, async () => {
+    await show();
+    assert.deepEqual(scrolls, [{ top: bottom + MARGIN - VIEW_HEIGHT, behavior: "smooth" }]);
+  });
+
+  test(`${name}: 全部見えているときは動かさない`, async () => {
+    window.scrollY = 700;
+    await show();
+    assert.deepEqual(scrolls, []);
+  });
+}
+
+test("結果: 一言が見えていれば、下のボタンが画面の外でも動かさない。1px でも切れていれば動かす", async () => {
+  window.scrollY = IKEZU.bottom - VIEW_HEIGHT;
+  await showPreset();
+  assert.deepEqual(scrolls, []);
+  window.scrollY -= 1;
+  await showPreset();
+  assert.equal(scrolls.length, 1);
+});
+
+test("停止中: エラー文だけが見えていても、下の案内が画面の外なら動かす", async () => {
+  window.scrollY = 200;
+  await convertWith(unavailable);
+  assert.equal(scrolls.length, 1);
+});
+
+test("停止中: 下の案内だけが見えていて、エラー文が画面の上に隠れていても動かす", async () => {
+  window.scrollY = ERR.bottom + 1;
+  await convertWith(unavailable);
+  assert.deepEqual(scrolls.map(({ top }) => top), [ERR.top - MARGIN]);
+});
+
+test("画面より上に出たときと、画面に入りきらないときは、上端をそろえる", async () => {
+  window.scrollY = 2000;
+  await showPreset();
+  window.scrollY = 0;
+  window.visualViewport.height = 300;
+  await showPreset();
+  assert.deepEqual(scrolls.map(({ top }) => top), [RESULT.top - MARGIN, RESULT.top - MARGIN]);
+});
+
+test("画面より上に出て、ブラウザが scrollY をずらしても、結果の位置へ動かす", async () => {
+  // Firefox の動き。読んでいた所を保つための補正が、要素を測った時点で入り、visualViewport にはその後で反映される
+  window.scrollY = 2000;
+  const shift = 415; // 360×640 の Firefox で測ったずれ
+  const { get: offsetTop } = Object.getOwnPropertyDescriptor($("ikezu"), "offsetTop");
+  Object.defineProperty($("ikezu"), "offsetTop", { get: () => { window.scrollY = 2000 + shift; return offsetTop(); } });
+  await showPreset();
+  assert.deepEqual(scrolls.map(({ top }) => top), [RESULT.top - MARGIN]);
+});
+
+test("動きを減らす設定の端末では、なめらかに動かさず、すぐ移す", async () => {
+  window.matchMedia = (query) => ({ matches: query === "(prefers-reduced-motion: reduce)" });
+  await showPreset();
+  assert.deepEqual(scrolls.map(({ behavior }) => behavior), ["instant"]);
+});
+
+// 見えている範囲が 200〜700 のとき。scrollY がずれを含むブラウザでも含まないブラウザでも、見えている範囲は同じだけ動く
+for (const [name, scrollY] of [["含まない", 0], ["含む", 200]]) {
+  test(`拡大中やキーボードの表示中は、実際に見えている範囲で判定して動かす（scrollY がずれを${name}ブラウザ）`, async () => {
+    window.scrollY = scrollY;
+    window.visualViewport = { pageTop: 200, height: 500 };
+    await showPreset();
+    const moved = RESULT.bottom + MARGIN - (200 + 500);
+    assert.deepEqual(scrolls.map(({ top }) => top), [scrollY + moved]);
+    window.visualViewport.pageTop = IKEZU.top; // 一言の上端が、見えている範囲の上端にちょうど来る
+    await showPreset();
+    assert.equal(scrolls.length, 1);
+  });
+}
+
+test("visualViewport の無いブラウザでも、変換の成功を失敗と案内しない", async () => {
+  delete window.visualViewport;
+  await convertWith(json({ ikezu: "ええ時計してはりますなぁ。" }, 200));
+  assert.equal($("err").textContent, "");
+  assert.deepEqual(scrolls.map(({ top }) => top), [RESULT.bottom + MARGIN - VIEW_HEIGHT]);
 });

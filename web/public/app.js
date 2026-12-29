@@ -107,10 +107,44 @@ function clearOutput() {
   $("sharestatus").textContent = "";
   $("copylink").hidden = true;
 }
+// ── 出したものが画面の外なら、見える位置まで動かす（issue #77）──
+// quiz.js・card.js の scrollIntoView を使わないのは、見えているかを見る範囲と画面に入れる範囲が違い、エラー文と案内を一緒に扱うため
+const REVEAL_MARGIN = 12; // 画面の端との間に空ける余白（px）
+// ページの先頭からの位置。結果は出るときに下から浮き上がる（styles.css の rise）ので、その動きに左右されない offsetTop で測る
+function pageTopOf(el) {
+  let top = 0;
+  for (let node = el; node; node = node.offsetParent) top += node.offsetTop;
+  return top;
+}
+const pageRange = (elements) => ({
+  top: Math.min(...elements.map(pageTopOf)),
+  bottom: Math.max(...elements.map((el) => pageTopOf(el) + el.offsetHeight)),
+});
+// いま実際に見えている範囲。拡大中やキーボードの表示中は、scrollY とずれることがある
+function visibleRange() {
+  const { pageTop: top, height } = window.visualViewport ?? { pageTop: window.scrollY, height: window.innerHeight };
+  return { top, bottom: top + height, height };
+}
+// essential が全部見えていれば動かさない。見えていなければ shown を画面に入れる
+function reveal(shown, essential = shown) {
+  // 要素を先に測る。画面より上に出たときは、測った時点で Firefox が scrollY をずらすことがあり、その後の位置を読む必要があるため
+  const needed = pageRange(essential);
+  const view = visibleRange();
+  const isBelow = needed.bottom > view.bottom;
+  if (needed.top >= view.top && !isBelow) return;
+  const { top, bottom } = pageRange(shown);
+  const alignTop = top - REVEAL_MARGIN;
+  const alignBottom = bottom + REVEAL_MARGIN - view.height;
+  const target = isBelow ? Math.min(alignTop, alignBottom) : alignTop; // 入りきらないときは alignTop のほうが小さい
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // 見えている範囲を動かしたい分だけ scrollY を動かす（scrollY が拡大などのずれを含むかはブラウザで違いうるので、差で決める）
+  window.scrollTo({ top: window.scrollY + target - view.top, behavior: reduceMotion ? "instant" : "smooth" });
+}
 function showResult(honne, ikezu) {
   $("ikezu").textContent = ikezu;
   lastHonne = honne; // この本音から生まれた結果、として記録
   $("result").classList.add("show");
+  reveal([$("result")], [$("ikezu")]); // 一言が見えていれば、下のボタンが画面の外でも動かさない
   loadCardFonts(honne, ikezu); // 画像シェアの準備（待たない）
 }
 // 変換を止めているときの、変換を使わないページへの案内。上限到達の文は、上限のときだけ添える
@@ -140,6 +174,7 @@ async function convert() {
       if (turnstileFailed) trackEvent("convert_turnstile_failed"); // 確認中なだけのときは送らない（計測は回数のみ）。次の行で状態が消えるので先に数える
       resetTurnstile();
       $("err").textContent = "確認中どす。もういっぺん押しておくれやす。";
+      reveal([$("err")]);
       return;
     }
   }
@@ -162,11 +197,12 @@ async function convert() {
     if (isDailyCapResponse(res.status, data)) {
       // 日次上限到達: エラー文ではなく、API を使わない既存ページへの案内を出す（計測は回数のみ）
       showStoppedNotice({ capReached: true });
+      reveal([$("capnotice")]);
       trackEvent("convert_daily_cap");
       return;
     }
     if (isUnavailableResponse(res.status, data)) {
-      // 障害などで停止中: ここでは案内だけを出す。「準備中」の文は下の catch で出すので return しない（計測は回数のみ）
+      // 障害などで停止中: ここでは案内だけを出す。「準備中」の文を出して画面を動かすのは下の catch なので return しない（計測は回数のみ）
       showStoppedNotice({ capReached: false });
       trackEvent("convert_unavailable");
     }
@@ -179,6 +215,7 @@ async function convert() {
   } catch (e) {
     console.error("[convert]", e); // 画面には出さないので、原因はここに残す
     $("err").textContent = convertErrorMessage({ received, data });
+    reveal($("capnotice").hidden ? [$("err")] : [$("err"), $("capnotice")]); // 停止中は案内も一緒に出ている
   } finally {
     // Turnstile トークンは使い捨て。次の変換に備えてリセット
     resetTurnstile();
