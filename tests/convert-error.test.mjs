@@ -135,6 +135,7 @@ for (const [name, reply, message] of [
   ["本文が null の 502", json(null, 502), SERVER_MESSAGE],
   ["error の無い 502", json({}, 502), SERVER_MESSAGE],
   ["JSON の 502", json({ error: "ただいま思案中どす。少し待っておくれやす。" }, 502), "ただいま思案中どす。少し待っておくれやす。"],
+  ["期限切れなどでトークンを断った 403", json({ error: "確認に失敗しましたわ。", code: TURNSTILE_REJECTED_CODE }, 403), "確認に失敗しましたわ。"],
 ]) {
   test(`${name}: 日本語の案内を出し、もう一度変換できる`, async () => {
     await convertWith(reply);
@@ -223,6 +224,12 @@ const CHECKING_MESSAGE = "確認中どす。もういっぺん押しておくれ
 const TURNSTILE_FAILED_MESSAGE = "人の確認がうまくいきまへん。ページを読み込み直すか、広告ブロックを切って試しておくれやす。";
 const noToken = () => { window.turnstile.getResponse = () => undefined; };
 const failCheck = () => { noToken(); widget["error-callback"]("300010"); }; // 番号は Turnstile のエラーの例
+// 確認が通った状態にする。確認中に押した分の、使われなかった応答も捨てる
+const passCheck = (getResponse) => {
+  replies = [];
+  window.turnstile.getResponse = getResponse;
+  widget.callback("token");
+};
 // どれも変換 API は呼ばれない
 for (const [name, breakWidget] of [
   ["スクリプトを読み込めない", async () => { delete window.turnstile; await openScreen(); script.onerror(); }],
@@ -270,18 +277,35 @@ for (const [name, wait] of [
   });
 }
 
-test("確認の部品: 失敗のあとに押すと確認をやり直し、やり直しの間は確認中に戻して数えず、また失敗すれば数える", async () => {
+test("確認の部品: 確認中に続けて押してもやり直さず、通ったあとに押すと変換できる（issue #81）", async () => {
+  const { getResponse } = window.turnstile;
+  noToken();
+  for (let i = 0; i < 3; i++) {
+    await convertWith(offline);
+    assert.equal($("err").textContent, CHECKING_MESSAGE);
+  }
+  assert.deepEqual(resets, [], "確認中なのに、最初からやり直している");
+  assert.deepEqual(sentTokens, [], "確認が通っていないのに変換 API を呼んでいる");
+
+  passCheck(getResponse);
+  await convertWith(json({ ikezu: "ええ時計してはりますなぁ。" }, 200));
+  assert.equal($("ikezu").textContent, "ええ時計してはりますなぁ。");
+  assert.deepEqual(sentTokens, ["token-1"]);
+});
+
+test("確認の部品: 失敗のあとに押すと 1 回だけやり直し、また失敗するまでは確認中として扱う", async () => {
   const events = recordEvents();
   failCheck();
   await convertWith(offline);
   await convertWith(offline);
-  assert.deepEqual(resets, ["widget-1", "widget-1"]);
+  assert.deepEqual(resets, ["widget-1"], "やり直しの途中で、また最初からやり直している");
   assert.equal(events.length, 1);
   assert.equal($("err").textContent, CHECKING_MESSAGE);
   assert.equal($("capnotice").hidden, false, "前に出した案内のリンクが消えている");
   widget["error-callback"]("300010");
   await convertWith(offline);
   assert.equal(events.length, 2);
+  assert.deepEqual(resets, ["widget-1", "widget-1"]);
   assert.equal($("err").textContent, TURNSTILE_FAILED_MESSAGE);
 });
 
@@ -292,9 +316,7 @@ test("確認の部品: 失敗の案内のあとに確認が通れば、案内を
   assert.equal($("err").textContent, TURNSTILE_FAILED_MESSAGE);
   assert.deepEqual(sentTokens, [], "確認が通っていないのに変換 API を呼んでいる");
 
-  replies = []; // 使われなかった 1 回目の応答を捨てる
-  window.turnstile.getResponse = getResponse;
-  widget.callback("token");
+  passCheck(getResponse);
   await convertWith(json({ ikezu: "ええ時計してはりますなぁ。" }, 200));
   assert.equal($("err").textContent, "");
   assert.equal($("capnotice").hidden, true);
