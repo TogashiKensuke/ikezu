@@ -501,3 +501,22 @@ test("フレーズカード: 6 シーン×10 件の全項目がそろい、シ�
   for (const name of ["card_scene_view", "card_generate", "card_share"]) assert.ok(js.includes(`"${name}"`), name);
   assert.ok(page("/").content.includes('href="/card/"') && page("/quiz/").content.includes('href="/card/"'), "トップとクイズから /card/ へのリンクが無い");
 });
+
+// 載せている言い回しには当サイトで作ったものも混ざるので、まとめて「語られる」とは紹介しない（issue #74・2026-12-29 オーナー決定）。
+// 注意書きの「そういう含みで語られることがある」は意味の説明なので対象外。
+// 「語られ」の有無だけを見るので、定番と自作を書き分けた文でも落ちる。そう書くと決めたときは、このテストも見直す。
+test("フレーズカード: シーン別ページの説明文と導入文は、言い回しをまとめて「語られる」ものとして紹介しない", () => {
+  const scenePages = htmlPages().filter(isCardScene);
+  assert.ok(scenePages.length > 0, "シーン別ページが無い");
+  for (const { url, content } of scenePages) {
+    const texts = {
+      "description": attr(content, /<meta name="description" content="([^"]*)"/),
+      "og:description": attr(content, /<meta property="og:description" content="([^"]*)"/),
+      "導入文": attr(content, /<p class="article-lead">([^<]*)<\/p>/),
+    };
+    for (const [label, text] of Object.entries(texts)) {
+      assert.ok(text, `${url} の ${label} が無い`);
+      assert.ok(!text.includes("語られ"), `${url} の ${label} が、自作の言い回しまで「語られる」ものと読める: ${text}`);
+    }
+  }
+});
