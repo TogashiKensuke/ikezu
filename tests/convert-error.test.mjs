@@ -186,8 +186,6 @@ for (const [name, situation, expected] of [
 }
 
 // ── 計測だけを足した失敗（issue #58）。案内文は元のまま、理由ごとに名前だけを送る ──
-const CHECKING_MESSAGE = "確認中どす。もういっぺん押しておくれやす。";
-
 for (const [name, situation, err, event] of [
   ["人の確認で断った 403", { turnstile: () => Response.json({ success: false }) }, "確認に失敗しましたわ。もういっぺん試しておくれやす。", "convert_turnstile_rejected"],
   ["Claude API の失敗の 502", { anthropic: () => new Response("", { status: 529 }) }, "ただいま思案中どす。少し待っておくれやす。", "convert_ai_failed"],
@@ -219,10 +217,16 @@ for (const [name, reply] of [
   });
 }
 
-// 確認の部品の失敗。どれも変換 API は呼ばれない
+// ── 確認の部品の失敗と確認中の出し分け（issue #58・#76）──
+const CHECKING_MESSAGE = "確認中どす。もういっぺん押しておくれやす。";
+// オーナーが決めた文言（2026-12-29・issue #76）。変えるときはオーナーの確認が要る
+const TURNSTILE_FAILED_MESSAGE = "人の確認がうまくいきまへん。ページを読み込み直すか、広告ブロックを切って試しておくれやす。";
 const noToken = () => { window.turnstile.getResponse = () => undefined; };
+const failCheck = () => { noToken(); widget["error-callback"]("300010"); }; // 番号は Turnstile のエラーの例
+// どれも変換 API は呼ばれない
 for (const [name, breakWidget] of [
   ["スクリプトを読み込めない", async () => { delete window.turnstile; await openScreen(); script.onerror(); }],
+  ["スクリプトが空のファイルに差し替えられている", async () => { delete window.turnstile; await openScreen(); script.onload(); }],
   ["表示の処理が例外で終わる", async () => {
     window.turnstile.render = () => { throw new Error("render"); };
     window.turnstile.getResponse = window.turnstile.reset = () => assert.fail("部品が無いのに呼んでいる");
@@ -235,14 +239,16 @@ for (const [name, breakWidget] of [
     await openScreen();
     window.onTurnstileLoad();
   }],
-  ["確認がエラーで終わる", () => { noToken(); widget["error-callback"]("300010"); }],
+  ["確認がエラーで終わる", failCheck],
   ["ブラウザが対応していない", () => { noToken(); widget["unsupported-callback"](); }],
 ]) {
-  test(`確認の部品: ${name} → 案内文は変えず、convert_turnstile_failed だけを送る`, async () => {
+  test(`確認の部品: ${name} → 失敗の文と変換を使わないページへの案内を出し、convert_turnstile_failed だけを送る`, async () => {
     await breakWidget();
     const events = recordEvents();
     await convertWith(offline);
-    assert.equal($("err").textContent, CHECKING_MESSAGE);
+    assert.equal($("err").textContent, TURNSTILE_FAILED_MESSAGE);
+    assert.equal($("capnotice").hidden, false);
+    assert.equal($("capreached").hidden, true);
     assert.deepEqual(events, [["event", "convert_turnstile_failed"]]);
     assert.deepEqual(sentTokens, []);
   });
@@ -250,29 +256,67 @@ for (const [name, breakWidget] of [
 
 for (const [name, wait] of [
   ["読み込み中", async () => { delete window.turnstile; await openScreen(); }],
+  ["読み込みが終わり、表示を待っている", async () => { await openScreen(); script.onload(); noToken(); }],
   ["確認中", noToken],
-  ["失敗のあと確認が通り、次の確認を待っている", () => { noToken(); widget["error-callback"]("300010"); widget.callback("token"); }],
+  ["失敗のあと確認が通り、次の確認を待っている", () => { failCheck(); widget.callback("token"); }],
 ]) {
-  test(`確認の部品: ${name}なら、待てば使えるのでイベントを送らない`, async () => {
+  test(`確認の部品: ${name}なら、待てば使えるので確認中の文だけを出し、イベントを送らない`, async () => {
     await wait();
     const events = recordEvents();
     await convertWith(offline);
     assert.equal($("err").textContent, CHECKING_MESSAGE);
+    assert.equal($("capnotice").hidden, true);
     assert.deepEqual(events, []);
   });
 }
 
-test("確認の部品: 失敗のあとに押すと確認をやり直し、やり直しの間は数えず、また失敗すれば数える", async () => {
-  noToken();
+test("確認の部品: 失敗のあとに押すと確認をやり直し、やり直しの間は確認中に戻して数えず、また失敗すれば数える", async () => {
   const events = recordEvents();
-  widget["error-callback"]("300010");
+  failCheck();
   await convertWith(offline);
   await convertWith(offline);
   assert.deepEqual(resets, ["widget-1", "widget-1"]);
   assert.equal(events.length, 1);
+  assert.equal($("err").textContent, CHECKING_MESSAGE);
+  assert.equal($("capnotice").hidden, false, "前に出した案内のリンクが消えている");
   widget["error-callback"]("300010");
   await convertWith(offline);
   assert.equal(events.length, 2);
+  assert.equal($("err").textContent, TURNSTILE_FAILED_MESSAGE);
+});
+
+test("確認の部品: 失敗の案内のあとに確認が通れば、案内を消してふつうに変換する", async () => {
+  const { getResponse } = window.turnstile;
+  failCheck();
+  await convertWith(offline);
+  assert.equal($("err").textContent, TURNSTILE_FAILED_MESSAGE);
+  assert.deepEqual(sentTokens, [], "確認が通っていないのに変換 API を呼んでいる");
+
+  replies = []; // 使われなかった 1 回目の応答を捨てる
+  window.turnstile.getResponse = getResponse;
+  widget.callback("token");
+  await convertWith(json({ ikezu: "ええ時計してはりますなぁ。" }, 200));
+  assert.equal($("err").textContent, "");
+  assert.equal($("capnotice").hidden, true);
+  assert.equal($("ikezu").textContent, "ええ時計してはりますなぁ。");
+  assert.deepEqual(sentTokens, ["token-2"]);
+});
+
+test("確認の部品: 上限到達のあとに失敗したら、上限の文は隠す", async () => {
+  await convertWith(json({ error: "店じまいどす。", code: DAILY_CAP_CODE }, 503));
+  assert.equal($("capreached").hidden, false);
+  failCheck();
+  await convertWith(offline);
+  assert.equal($("capnotice").hidden, false);
+  assert.equal($("capreached").hidden, true);
+});
+
+test("確認の部品: 結果を出したあとに失敗しても、結果は消さない", async () => {
+  await showPreset();
+  failCheck();
+  await convertWith(offline);
+  assert.equal($("err").textContent, TURNSTILE_FAILED_MESSAGE);
+  assert.equal($("result").classList.contains("show"), true);
 });
 
 test("確認の部品: エラーのあとでもトークンがあれば、これまでどおり変換する", async () => {
@@ -401,6 +445,7 @@ for (const [name, show, bottom] of [
   ["確認中の案内", () => { noToken(); return convertWith(offline); }, ERR.bottom],
   ["上限到達の案内", () => convertWith(dailyCap), NOTICE.bottom],
   ["停止中の案内（エラー文と案内の両方）", () => convertWith(unavailable), NOTICE.bottom],
+  ["人の確認の失敗の案内（エラー文と案内の両方）", () => { failCheck(); return convertWith(offline); }, NOTICE.bottom],
 ]) {
   test(`${name}: 画面の下に出たら、下端が見える所まで 1 回だけ動かす`, async () => {
     await show();
