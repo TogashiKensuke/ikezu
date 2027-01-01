@@ -95,8 +95,8 @@ test("同時に 10 件書き込んでも、1日の回数を取りこぼさない
   assert.ok(results.every((result) => result === "ok"));
 });
 
-test("上限の手前で 10 件が同時に来ても、上限の 250 回までしか通さない", async () => {
-  const server = await makeBlobsServer({ [DAY_KEY]: { c: 245 } });
+test("上限の手前で 10 件が同時に来ても、上限の 500 回までしか通さない", async () => {
+  const server = await makeBlobsServer({ [DAY_KEY]: { c: 495 } });
   const results = await Promise.all(Array.from({ length: 10 }, () => callDailyCap(server.store)));
   assert.equal(results.filter((result) => result === "ok").length, 5);
 });
@@ -167,7 +167,7 @@ test("変換のたびに日付と回数だけをログに出し、書き込み�
 });
 
 test("上限を超えていれば、競合しても再試行せずに止める", async () => {
-  const server = await makeBlobsServer({ [DAY_KEY]: { c: 250 } }, { putStatus: 412 });
+  const server = await makeBlobsServer({ [DAY_KEY]: { c: 500 } }, { putStatus: 412 });
   assert.equal(await callDailyCap(server.store), "limited");
   assert.equal(server.puts.length, 1);
 });

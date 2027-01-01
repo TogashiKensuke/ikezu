@@ -82,8 +82,8 @@ test("evaluateDailyCap: 上限到達で limited:true、カウントは加算さ�
 });
 
 test("evaluateDailyCap: 未初期化(null/undefined)は 1 から数える", () => {
-  assert.deepEqual(evaluateDailyCap(null, 250), { limited: false, count: 1 });
-  assert.deepEqual(evaluateDailyCap(undefined, 250), { limited: false, count: 1 });
+  assert.deepEqual(evaluateDailyCap(null, 500), { limited: false, count: 1 });
+  assert.deepEqual(evaluateDailyCap(undefined, 500), { limited: false, count: 1 });
 });
 
 test("ipBucket: IPv6 は /64 概算に丸め、同一 /64 は同じバケツ。IPv4 はそのまま", () => {
@@ -116,7 +116,7 @@ test("ipRateLimited: Blobs 障害時は fail-open（false=通す）", async () =
   assert.equal(await ipRateLimited("1.2.3.4", Date.now(), throwingStore), false);
 });
 
-test("checkDailyCap: 上限超過で limited（既定250を大きく超える初期値で確認）", async () => {
+test("checkDailyCap: 上限超過で limited（既定500を大きく超える初期値で確認）", async () => {
   const store = makeFakeStore();
   store.map.set(`day:${jstDateKey(Date.now())}`, { data: { c: 99_999 }, etag: "x" });
   assert.equal(await checkDailyCap({ store }), "limited");
@@ -136,7 +136,7 @@ test("checkDailyCap: 上限を超えた回数を読めていれば、書き込�
   const error = t.mock.method(console, "error", () => {});
   const warn = t.mock.method(console, "warn", () => {});
   const store = {
-    getWithMetadata: async () => ({ data: { c: 250 }, etag: "x" }),
+    getWithMetadata: async () => ({ data: { c: 500 }, etag: "x" }),
     set: () => Promise.reject(new TypeError("fetch failed")),
   };
   assert.equal(await checkDailyCap({ store }), "limited");

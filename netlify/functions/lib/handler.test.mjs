@@ -81,7 +81,7 @@ test("handler: モデル出力が空 → 502「言葉が浮かばへん」", asy
 test("handler: 日次キャップ到達は 503・店じまいの案内・code=daily_cap を返し、Anthropic を呼ばない", async (t) => {
   t.mock.method(console, "log", () => {});
   const warn = t.mock.method(console, "warn", () => {});
-  const { response, urls } = await convertInProduction({ usedToday: 250 });
+  const { response, urls } = await convertInProduction({ usedToday: 500 });
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), {
     error: "今日はぎょうさんお越しやして、店じまいどす。また明日おこしやす。",
