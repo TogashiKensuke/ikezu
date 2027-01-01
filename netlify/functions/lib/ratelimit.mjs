@@ -1,8 +1,8 @@
 // lib/ratelimit.mjs — レート制限＋コスト天井（状態は Netlify Blobs に保存）。
 //   - IPごと: 既定 10分 / 10回。うっかり連打・素人乱用を抑える（公平性）。
-//   - 全体日次: 既定 250回/日。IP を変えられても効く「お金の天井」。spend limit より手前で支出を止める。
-// メモリ版と違い分散環境でも効く。上限値の根拠（spend limit ¥2,000 ≒ 220〜440変換/日）と
-// 設計判断は docs/decisions/0002-known-gaps.md を参照（旧モデルの単価での計算。見直しは issue #37）。
+//   - 全体日次: 既定 500回/日。IP を変えられても効く「お金の天井」。spend limit より手前で支出を止める。
+// メモリ版と違い分散環境でも効く。上限値の根拠と設計判断は
+// docs/decisions/0002-known-gaps.md を参照。
 
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -21,7 +21,7 @@ function envInt(name, def) {
 
 const RATE_WINDOW_MS = envInt("IKEZU_IP_WINDOW_MIN", 10) * 60_000;
 const RATE_MAX = envInt("IKEZU_IP_MAX", 10);
-const DAILY_MAX = envInt("IKEZU_DAILY_CAP", 250);
+const DAILY_MAX = envInt("IKEZU_DAILY_CAP", 500);
 
 // IPごとの記録のキー接頭辞。lib/ip-cleanup.mjs がこの接頭辞の記録だけを消す。
 export const IP_KEY_PREFIX = "ip:";

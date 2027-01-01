@@ -162,7 +162,7 @@ const UNAVAILABLE_SCREEN = {
   events: [["event", "convert_unavailable"]],
 };
 for (const [name, situation, expected] of [
-  ["上限到達", { usedToday: 250 }, { err: "", capnoticeHidden: false, capreachedHidden: false, events: [["event", "convert_daily_cap"]] }],
+  ["上限到達", { usedToday: 500 }, { err: "", capnoticeHidden: false, capreachedHidden: false, events: [["event", "convert_daily_cap"]] }],
   ["Blobs 障害", { blobsDown: true }, UNAVAILABLE_SCREEN],
   ["API キー未設定", { apiKeyMissing: true }, UNAVAILABLE_SCREEN],
 ]) {
